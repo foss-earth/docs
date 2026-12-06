@@ -31,7 +31,7 @@ next step unless I say to continue.
 2. Renderer (renderer repo): stop saving a WebGL fallback as the renderer preference; save the
    reason and time and retry WebGPU when the reason no longer holds. Print the fallback in the
    game log at startup. Tests for both paths.
-3. Boot terminal (@foss-earth/ui/vite bootTerminal), provenance JSON moved out of the HTML and
+3. Boot terminal (@g-ai/3d-ui/vite bootTerminal), provenance JSON moved out of the HTML and
    fetched by About, and speculation-rules prefetch on the tour's selector page.
 
 Rules:

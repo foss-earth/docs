@@ -24,7 +24,7 @@ The local checkouts already provide much of the foundation:
 | In-progress Earth docs `docs/agent-start.md`, `docs/agent-testing.md`, `docs/test-feedback.md` and `scripts/agent-context.mjs` | Integrate the new task routing, device-testing/feedback guidance and lightweight context discovery instead of duplicating them |
 | `foss-earth/browser-testing/scripts/shots.mjs` and its screenshot review report | Reuse cropped screenshots, readiness conditions, touch steps and changed-image review |
 | `0sfs/fly/build/shots/index.html` | Existing example of the visual review experience; ignored review output, not a public documentation asset store |
-| `foss-earth/ui/src/settings/registry.ts` and the Earth settings catalogue | Extract settings IDs, labels, descriptions, choices and contextual defaults |
+| `g-AI-org/3d-ui/src/settings/registry.ts` and the Earth settings catalogue | Extract settings IDs, labels, descriptions, choices and contextual defaults |
 | `0sfs/aircraft/src/aircraftCatalog.ts` | Generate aircraft reference, thumbnails, variants and model credits |
 | Package manifests, public exports, installers and build-input records | Generate command reference, package/ownership maps and exact source provenance |
 | `foss-earth/docs/scripts/check-links.mjs` | Extend existing link validation rather than introducing an unrelated checker |

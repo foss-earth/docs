@@ -74,7 +74,7 @@ coordinator's package map before adoption; a GitHub slug is not an npm import.
 | --- | --- |
 | `foss-earth/engine` | Globe library: world coordinates, camera/input, terrain and map sources, surface queries, navigation, Map and Location integration. It composes renderer and optional scene/world features through public contracts. |
 | `foss-earth/foss-earth.github.io` | Standalone globe composition, host settings/presets, scene selection, build/workspace manifests, deployment and Earth branding. It imports engine and other packages; it contains no second engine implementation. |
-| `foss-earth/ui` | Window/tab lifecycle, widgets, settings registry and persistence/migrations, generic log/diagnostic/report presentation, Settings and Bug report views. Feature catalogues and concrete panels remain in their owner. |
+| `g-AI-org/3d-ui` | Window/tab lifecycle, widgets, settings registry and persistence/migrations, generic log/diagnostic/report presentation, Settings and Bug report views. Feature catalogues and concrete panels remain in their owner. |
 | `foss-earth/renderer` | Device/backend/scene lifecycle, generic GPU resources, readiness and render scheduling; optional Renderer panel. No globe, scene-document or aircraft import. |
 | `foss-earth/toolbar` | Bottom HUD layout, registered launchers/readouts and its Interface sections. Hosts supply values/actions; world navigation, geoid calculations and feature state stay outside. |
 | `foss-earth/about` | Generic About presentation, graph/provenance schema, validator and accessible viewer. Adapt the existing graph generator/template into public tools. Each app supplies its own data. |

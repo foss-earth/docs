@@ -288,8 +288,8 @@ In this repository, `9ccd2b6` became `f9b3551` and `c0acf77` became `51a517b`.
 [r-google-memory]: https://github.com/foss-earth/renderer/blob/main/docs/performance/2026-11-06/google-tile-memory.md
 [r-hidden-meshes]: https://github.com/foss-earth/renderer/blob/main/docs/performance/2026-11-07/hidden-mesh-candidates.md
 [r-opaque-order]: https://github.com/foss-earth/renderer/blob/main/docs/performance/2026-11-07/opaque-near-to-far.md
-[u-set-note]: https://github.com/foss-earth/ui/blob/main/docs/performance/2026-11-07/set-note.md
-[u-tile-hosts]: https://github.com/foss-earth/ui/blob/main/docs/performance/2026-11-07/tile-hosts-past-the-worker.md
+[u-set-note]: https://github.com/g-AI-org/3d-ui/blob/main/docs/performance/2026-11-07/set-note.md
+[u-tile-hosts]: https://github.com/g-AI-org/3d-ui/blob/main/docs/performance/2026-11-07/tile-hosts-past-the-worker.md
 [e-sel]: https://github.com/foss-earth/engine/blob/main/docs/performance/2026-10-27/selector.md
 [e-run]: https://github.com/foss-earth/engine/blob/main/docs/performance/2026-10-27/runtime.md
 [e-heights27]: https://github.com/foss-earth/engine/blob/main/docs/performance/2026-10-26/heights.md

@@ -23,11 +23,11 @@ prompt that starts an agent on this work.
 | Lazy `import()` for a few features | app `sceneHost.ts` (pose editor, thumbnails), engine `globeBindings.ts` (3D Tiles), engine `createGlobeRuntime.ts` (compass center ball) | Ad hoc: each is written by hand, and none is prefetched |
 | Developer mode | `@foss-earth/dev`: `wantsDev(search)` accepts exactly one `dev=1`; the Dev tab mounts contributions only while open | Built |
 | Developer-only settings | engine `DEV_CONTROLS_PARAMETERS`, which the app registers only under `?dev=1` (`app/src/settings/appSettings.ts`) | Built for Show compass center |
-| Prefetch while idle | `warmPages()` from `@foss-earth/ui/vite`, on the tour's selector page | Built 17 October 2026 (section 2, The click). Until then there was no `requestIdleCallback`, `modulepreload` injection or speculation rules anywhere |
+| Prefetch while idle | `warmPages()` from `@g-ai/3d-ui/vite`, on the tour's selector page | Built 17 October 2026 (section 2, The click). Until then there was no `requestIdleCallback`, `modulepreload` injection or speculation rules anywhere |
 | App files kept on the device | `appFiles()` Vite plugin and `foss-earth-sw.js` | Built; repeat visits read the app from the device |
-| Loading screen | `bootTerminal()` from `@foss-earth/ui/vite` | Built 17 October 2026 (section 2, The boot terminal). Until then a campus page was an empty `<div id="root">` until the whole bundle had run |
-| Failure and stall screen | `browserRecovery()` from `@foss-earth/ui/vite`, inline at the start of `<body>` after the boot terminal (in `<head>` until 17 October 2026), 45 s stall limit | Built; its offers show inside the boot terminal while it is there |
-| Log with progress bars | `createGameLog` in `@foss-earth/ui` (`progress: number \| null` per line), map and scene loading lines | Built |
+| Loading screen | `bootTerminal()` from `@g-ai/3d-ui/vite` | Built 17 October 2026 (section 2, The boot terminal). Until then a campus page was an empty `<div id="root">` until the whole bundle had run |
+| Failure and stall screen | `browserRecovery()` from `@g-ai/3d-ui/vite`, inline at the start of `<body>` after the boot terminal (in `<head>` until 17 October 2026), 45 s stall limit | Built; its offers show inside the boot terminal while it is there |
+| Log with progress bars | `createGameLog` in `@g-ai/3d-ui` (`progress: number \| null` per line), map and scene loading lines | Built |
 | Renderer diagnostics | Renderer tab: secure context, `navigator.gpu`, `IsSupportedAsync`, fallback error | Built. Until 17 October 2026 only in the tab: nothing in the log said WebGL was a fallback (now `describeRendererStart`, section 3) |
 | Startup items in the optimization backlog (`docs/optimization-backlog.md`, Loading, network and startup) | S1 (import only the Babylon modules used), S2 (lazy panels), S3 (compile shaders during loading), S4 (fetch only one shader chunk) | S1 and S4 built 17 October 2026 (Startup measurements); S2 and S3 open |
 
@@ -179,9 +179,9 @@ flight and names no features yet, so it needs no plugin.
 
 ### The boot terminal
 
-Built 17 October 2026. Owner: `@foss-earth/ui/vite`, as a `bootTerminal()`
+Built 17 October 2026. Owner: `@g-ai/3d-ui/vite`, as a `bootTerminal()`
 plugin beside `browserRecovery()`, so that every FOSS Earth app gets it. Its
-runtime is `ui/src/browser/bootTerminal.ts`, and an app's side is the helpers
+runtime is `3d-ui/src/browser/bootTerminal.ts`, and an app's side is the helpers
 in `bootSteps.ts`, which do nothing on a page without the terminal. The FOSS
 Earth app, the tour's campus pages and 0sfs (`/`, `/fly/` and `/rc/`) use it.
 
@@ -246,7 +246,7 @@ Changed from the proposal:
 ### The click
 
 Built 17 October 2026 for the tour's selector page. `warmPages({ from, pages })`
-from `@foss-earth/ui/vite` writes speculation rules for the campus pages
+from `@g-ai/3d-ui/vite` writes speculation rules for the campus pages
 (`prefetch`, `eagerness: "moderate"`), so a hovered or pressed card fetches
 its page's HTML. Once the selector has loaded and is idle, it fetches the
 files the campus pages wait for into the HTTP cache with
@@ -317,7 +317,7 @@ checkout (gitignored, so it is copied here in outline):
   ~400 requests answer 404. So the tour's settled time misses that media.
 - Since ui `4b125b0` (18 October 2026) a built page's first visit registers
   the service worker that makes it cross-origin isolated, waits up to 4 s for
-  it, and reloads once (`ui/src/browser/isolation.ts`). Since 19 October 2026
+  it, and reloads once (`3d-ui/src/browser/isolation.ts`). Since 19 October 2026
   the script times a page that reloads from its first navigation: the HTML,
   the terminal and the first paint from the first load, the other marks from
   the last, and the bytes over both.
@@ -641,7 +641,7 @@ the [Performance audit](../performance-audit.md).
 **The isolation reload, 19 October 2026.** A built page's first visit
 registers the service worker that makes it cross-origin isolated, which
 gives the WebAssembly threads their shared memory, then reloads once
-(`ui/src/browser/isolation.ts`). Locally, the reload came at about 1.9 s on
+(`3d-ui/src/browser/isolation.ts`). Locally, the reload came at about 1.9 s on
 `/app/`, because over HTTP/1.1 the worker's script queues behind the page's
 module preloads. GitHub Pages serves over HTTP/2, where that queue does not
 form.

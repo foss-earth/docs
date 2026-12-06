@@ -26,7 +26,7 @@ repository below is still to come.
     them.
 
   Each panel draws a copy of a part of the page (`createDomMirror` in
-  `foss-earth/ui`), and a controller pointing at it plays a mouse on the page
+  `g-AI-org/3d-ui`), and a controller pointing at it plays a mouse on the page
   there. The trigger presses and the thumbstick scrolls. The page stays the one
   interface: what changes on it changes in the headset. The mirror copies each
   shown part as a layer of its own (`DomMirrorOptions.layers`), so where parts

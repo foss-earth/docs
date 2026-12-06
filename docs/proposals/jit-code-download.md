@@ -26,11 +26,11 @@ The JIT code-download system optimizes two metrics simultaneously without allowi
 | :--- | :--- | :--- | :--- |
 | `docs/docs/proposals/startup-loading.md` (FOSS Earth) | Section 1 defines `defineLazyFeature` (`intent`, `idle`, `never`) and starts the `idle` queue at `boot:settled` (1,000 ms of stopped frames after `boot:first-frame`). | 0sfs `/fly/` runs a continuous 60 Hz physics/render loop and **never reaches `boot:settled`**. Also, after `boot:settled` on the globe, later camera pans stream new tiles without pausing the `idle` queue. | Replace the one-shot `boot:settled` gate with a continuous **Host Readiness + Bandwidth Idle** rule: globe starts after `boot:settled`, flight starts after `boot:content`, and both pause/resume dynamically whenever tiles or models stream. |
 | `app/src/app/bootMarks.ts` | `markBootSettled` waits for `SETTLED_QUIET_MS = 1000` of zero rendering after `boot:first-frame`. | Coupled to render-on-demand frame cessation; unusable for continuous simulation loops. | Keep `markBootSettled` for render-on-demand benchmarks; use `boot:content` + `BandwidthCoordinator` readiness for continuous hosts. |
-| `app/src/app/lazyFeature.ts` | Pumps 1 `<link rel="modulepreload">` at a time; checks `visibilityState`, `saveData`, and `2g`/`slow-2g`; schedules `idle` items via `requestIdleCallback`. | 1. No check for in-flight tiles, aircraft, WASM, or demand loads.<br>2. **Promotion Bug (L111)**: Once `startIdle()` adds an `idle` feature's URLs to `requested`, hovering its tab (`queue(true)`) filters them out via `!requested.has(url)` instead of promoting them to the front of `pending`.<br>3. Missing `fetchpriority="low"` on `idle` preloads.<br>4. Immediate `pointerover` fires downloads during fast mouse sweeps across tabs.<br>5. Lives in `foss-earth/app`, unshared with `0sfs`. | Move runtime to `@foss-earth/ui/browser` (re-exported by `foss-earth/shell`). Integrate `BandwidthCoordinator`, fix `pending` promotion, set `fetchpriority`, add 40 ms hover micro-dwell, support CSS prewarming, and cancel in-flight idle callbacks on network busy. |
-| `app/src/app/lazyFeature.test.ts` | Tests memoized `load()`, 1-at-a-time preload, `startIdle()`, `watchTabIntent()`, `hidden`, and `saveData`/`2g`. | Does not test bandwidth yielding, quiet-window hysteresis, idle-to-intent promotion after `startIdle()`, demand preemption, or missing `navigator.connection` on Safari/iOS. | Expand suite in `@foss-earth/ui` to cover the full state machine and edge cases. |
-| `app/src/app/lazyFeatureChunks.ts` | Defines `LAZY_FEATURES_ELEMENT_ID` and `{ urls: string[], bytes: number }`. | Does not distinguish JS module chunks from CSS assets (`viteMetadata.importedCss`). | Move to `@foss-earth/ui/browser`; add optional `styles?: string[]` while preserving backwards compatibility. |
-| `app/vite/lazyFeatures.ts` | Scans for literal `defineLazyFeature({ id: "…", load: () => import("…") })` and emits `<script id="foss-earth-lazy-features">`. | 1. `reach(bundle, entry, false)` (L55) only excludes static imports of `entry` (`main.tsx`), ignoring `waitFor` (`createFlightSimApp.ts` in `/fly/`).<br>2. Emits BFS root-first chunk order instead of post-order dependency-first.<br>3. Ignores `importedCss`. | Move implementation to `@foss-earth/ui/vite` (re-export from `foss-earth/vite`), accept `{ waitFor?: string[], pages?: (path: string) => boolean }`, emit post-order dependency-first `urls`, and collect `styles`. |
-| `ui/vite/index.mjs` (`warmPages`) | Injects `<script type="speculationrules">` (`eagerness: "moderate"`) and after `load` + `requestIdleCallback` prefetches next pages' files with `WARM_AT_ONCE = 4`. | `WARM_AT_ONCE = 4` seizes 4 of 6 HTTP/1.1 sockets and bloats cellular HTTP/2 buffers, delaying every file by 4× and competing with on-page assets. | Change `WARM_AT_ONCE` from `4` to `1`, add `fetchpriority="low"`, and gate each file on the shared bandwidth quiet rule. |
+| `app/src/app/lazyFeature.ts` | Pumps 1 `<link rel="modulepreload">` at a time; checks `visibilityState`, `saveData`, and `2g`/`slow-2g`; schedules `idle` items via `requestIdleCallback`. | 1. No check for in-flight tiles, aircraft, WASM, or demand loads.<br>2. **Promotion Bug (L111)**: Once `startIdle()` adds an `idle` feature's URLs to `requested`, hovering its tab (`queue(true)`) filters them out via `!requested.has(url)` instead of promoting them to the front of `pending`.<br>3. Missing `fetchpriority="low"` on `idle` preloads.<br>4. Immediate `pointerover` fires downloads during fast mouse sweeps across tabs.<br>5. Lives in `foss-earth/app`, unshared with `0sfs`. | Move runtime to `@g-ai/3d-ui/browser` (re-exported by `foss-earth/shell`). Integrate `BandwidthCoordinator`, fix `pending` promotion, set `fetchpriority`, add 40 ms hover micro-dwell, support CSS prewarming, and cancel in-flight idle callbacks on network busy. |
+| `app/src/app/lazyFeature.test.ts` | Tests memoized `load()`, 1-at-a-time preload, `startIdle()`, `watchTabIntent()`, `hidden`, and `saveData`/`2g`. | Does not test bandwidth yielding, quiet-window hysteresis, idle-to-intent promotion after `startIdle()`, demand preemption, or missing `navigator.connection` on Safari/iOS. | Expand suite in `@g-ai/3d-ui` to cover the full state machine and edge cases. |
+| `app/src/app/lazyFeatureChunks.ts` | Defines `LAZY_FEATURES_ELEMENT_ID` and `{ urls: string[], bytes: number }`. | Does not distinguish JS module chunks from CSS assets (`viteMetadata.importedCss`). | Move to `@g-ai/3d-ui/browser`; add optional `styles?: string[]` while preserving backwards compatibility. |
+| `app/vite/lazyFeatures.ts` | Scans for literal `defineLazyFeature({ id: "…", load: () => import("…") })` and emits `<script id="foss-earth-lazy-features">`. | 1. `reach(bundle, entry, false)` (L55) only excludes static imports of `entry` (`main.tsx`), ignoring `waitFor` (`createFlightSimApp.ts` in `/fly/`).<br>2. Emits BFS root-first chunk order instead of post-order dependency-first.<br>3. Ignores `importedCss`. | Move implementation to `@g-ai/3d-ui/vite` (re-export from `foss-earth/vite`), accept `{ waitFor?: string[], pages?: (path: string) => boolean }`, emit post-order dependency-first `urls`, and collect `styles`. |
+| `3d-ui/vite/index.mjs` (`warmPages`) | Injects `<script type="speculationrules">` (`eagerness: "moderate"`) and after `load` + `requestIdleCallback` prefetches next pages' files with `WARM_AT_ONCE = 4`. | `WARM_AT_ONCE = 4` seizes 4 of 6 HTTP/1.1 sockets and bloats cellular HTTP/2 buffers, delaying every file by 4× and competing with on-page assets. | Change `WARM_AT_ONCE` from `4` to `1`, add `fetchpriority="low"`, and gate each file on the shared bandwidth quiet rule. |
 | `app/src/app/createGlobeApp.ts` | Calls `markBootSettled(..., startIdlePrefetch)` and `watchTabIntent(document)`. | Does not pass live tile streaming (`runtime.isStreamingTiles`, `runtime.onTilesStreamingChange`, `runtime.onMapDownloadRateChange`) to the prefetcher. | Connect `runtime` tile streaming and download rate signals to the shared `BandwidthCoordinator`. |
 | `0sfs/fly/vite.config.ts` & `pages-html.mjs` | Uses `bootTerminal({ waitFor: ['src/flight/createFlightSimApp.ts'] })`; does not use `lazyFeatures()`. | Flight bundle has no `<script id="foss-earth-lazy-features">` chunk map. `/rc/` copies `/index.html`. | Add `lazyFeatures({ waitFor: ['src/flight/createFlightSimApp.ts'], pages: page => page === '/index.html' })` to `fly/vite.config.ts` and strip the lazy-features script tag when retagging `/rc/` in `pages-html.mjs`. |
 | `0sfs/fly/src/flight/createFlightSimApp.ts` | Statically imports `mountBindingEditor` (L62); loads phone pairing via raw `Promise.all([import(...), import(...)])` (L2455); never starts idle/intent prefetch. | Controller bindings editor (16.5 KB) sits on the flight startup graph; phone pairing (151 KB raw / 47 KB gzip) is not prefetched on `remote` tab intent; flight download signals are not wired to prefetch. | Convert `gamepad-editor`, `phone-pairing`, and `multiplayer` to `defineLazyFeature`; wire `boot:content`, `runtime.isStreamingTiles`, `runtime.onMapDownloadRateChange`, and `aircraftModel` `onStateChange` into the coordinator. |
@@ -125,7 +125,7 @@ Terrain streaming and 3D Tiles refinement proceed in parent-to-child waves: a pa
 
 ### 4.1 Concurrency Is Strictly 1 Across All Background Queues
 
-Both the module prefetcher (`lazyFeature.ts`) and the cross-page warmer (`warmPages` in `ui/vite/index.mjs`) enforce `MAX_CONCURRENT_BACKGROUND_FETCHES = 1`.
+Both the module prefetcher (`lazyFeature.ts`) and the cross-page warmer (`warmPages` in `3d-ui/vite/index.mjs`) enforce `MAX_CONCURRENT_BACKGROUND_FETCHES = 1`.
 
 **Why `warmPages` must drop from `WARM_AT_ONCE = 4` to `1`:**
 Suppose a page warms $N$ chunks of sizes $S_1 \ge S_2 \ge S_3 \ge S_4$ over a link of bandwidth $B$:
@@ -242,22 +242,22 @@ When `feature.load()` is called on demand:
 
 ## 7. Decision 5: Single Owner and Package Architecture
 
-### 7.1 Owner: FOSS Earth (`@foss-earth/ui`)
+### 7.1 Owner: FOSS Earth (`@g-ai/3d-ui`)
 
-**One rule, one implementation.** Having a queue in `foss-earth/app`, another inline loop in `@foss-earth/ui/vite` (`warmPages`), and a third gate in `@0sfs/multiplayer` (`createMultiplayerAvailability`) is prohibited.
+**One rule, one implementation.** Having a queue in `foss-earth/app`, another inline loop in `@g-ai/3d-ui/vite` (`warmPages`), and a third gate in `@0sfs/multiplayer` (`createMultiplayerAvailability`) is prohibited.
 
 **Ownership mapping:**
 
 | Layer | Owner Package & Path | Exports | Consumers |
 | :--- | :--- | :--- | :--- |
-| **Runtime Queue & Bandwidth Coordinator** | `@foss-earth/ui/browser`<br>(`ui/src/browser/lazyFeature.ts`,<br>`ui/src/browser/bandwidthCoordinator.ts`) | `createBandwidthCoordinator`, `getPageBandwidthCoordinator`, `createLazyFeatures`, `defineLazyFeature`, `startIdlePrefetch`, `watchTabIntent`, `setLazyFeatureLog`, `LAZY_FEATURES_ELEMENT_ID`, `type LazyFeature`, `type LazyFeatureOptions`, `type LazyFeatureChunks`, `type BandwidthCoordinator` | • `foss-earth/app` (re-exports in `foss-earth/shell`)<br>• `UMN-VR/tour`<br>• `0sfs/fly` |
-| **Vite Build Plugins** | `@foss-earth/ui/vite`<br>(`ui/vite/index.mjs` + `ui/vite/index.d.mts`) | `lazyFeatures(options?)`, `warmPages(options)` | • `foss-earth/app/vite.config.ts` (re-exports in `foss-earth/vite`)<br>• `UMN-VR/tour/vite.config.ts`<br>• `0sfs/fly/vite.config.ts` |
+| **Runtime Queue & Bandwidth Coordinator** | `@g-ai/3d-ui/browser`<br>(`3d-ui/src/browser/lazyFeature.ts`,<br>`3d-ui/src/browser/bandwidthCoordinator.ts`) | `createBandwidthCoordinator`, `getPageBandwidthCoordinator`, `createLazyFeatures`, `defineLazyFeature`, `startIdlePrefetch`, `watchTabIntent`, `setLazyFeatureLog`, `LAZY_FEATURES_ELEMENT_ID`, `type LazyFeature`, `type LazyFeatureOptions`, `type LazyFeatureChunks`, `type BandwidthCoordinator` | • `foss-earth/app` (re-exports in `foss-earth/shell`)<br>• `UMN-VR/tour`<br>• `0sfs/fly` |
+| **Vite Build Plugins** | `@g-ai/3d-ui/vite`<br>(`3d-ui/vite/index.mjs` + `3d-ui/vite/index.d.mts`) | `lazyFeatures(options?)`, `warmPages(options)` | • `foss-earth/app/vite.config.ts` (re-exports in `foss-earth/vite`)<br>• `UMN-VR/tour/vite.config.ts`<br>• `0sfs/fly/vite.config.ts` |
 | **Feature Opt-In Gate (0sfs Multiplayer)** | `@0sfs/multiplayer/availability`<br>(`multiplayer/src/availability.ts`) | `createMultiplayerAvailability`, `MULTIPLAYER_PARAMETER_ID`, `idlePrefetchAllowed` | • `0sfs/fly` (wires `defineLazyFeature` into `createMultiplayerAvailability`) |
 
-### 7.2 Exact TypeScript Contracts (`@foss-earth/ui/browser`)
+### 7.2 Exact TypeScript Contracts (`@g-ai/3d-ui/browser`)
 
 ```ts
-// ui/src/browser/bandwidthCoordinator.ts
+// 3d-ui/src/browser/bandwidthCoordinator.ts
 
 export interface ConnectionHint {
   saveData?: boolean;
@@ -312,7 +312,7 @@ export interface BandwidthCoordinator {
 ```
 
 ```ts
-// ui/src/browser/lazyFeature.ts
+// 3d-ui/src/browser/lazyFeature.ts
 
 export type LazyPrefetch = "intent" | "idle" | "never";
 
@@ -345,7 +345,7 @@ export interface LazyFeature<T> {
 }
 ```
 
-### 7.3 Build Plugin Enhancements (`lazyFeatures` in `@foss-earth/ui/vite`)
+### 7.3 Build Plugin Enhancements (`lazyFeatures` in `@g-ai/3d-ui/vite`)
 
 ```ts
 export interface LazyFeaturesPluginOptions {
@@ -522,9 +522,9 @@ cleanup.push(
    ```
    Because `coordinator.isIdleBandwidth()` also requires `!isBusy()` (meaning `!runtime.isStreamingTiles()`, `mapDownloadBps === 0`, and `aircraftModel` not loading) plus $T_{\text{quiet}} = 1000\text{ ms}$, calling `startIdlePrefetch()` at `boot:content` will wait in `Cooldown` until the initial view's tiles and aircraft have completely finished and the pipe has been silent for 1 full second.
 
-### 8.3 Cross-Page Warmer (`warmPages` in `ui/vite/index.mjs`)
+### 8.3 Cross-Page Warmer (`warmPages` in `3d-ui/vite/index.mjs`)
 
-Update `warmPages` in `ui/vite/index.mjs:282-334`:
+Update `warmPages` in `3d-ui/vite/index.mjs:282-334`:
 1. Set `const WARM_AT_ONCE = 1;`.
 2. Add `link.fetchPriority = "low";` (and `link.setAttribute("fetchpriority", "low")`) on every `<link rel="prefetch">`.
 3. Subscribe to `navigator.connection?.addEventListener?.("change", pump)` so mid-session Data Saver changes take effect.
@@ -536,7 +536,7 @@ Update `warmPages` in `ui/vite/index.mjs:282-334`:
 
 ### 9.1 Unit & Integration Tests (Vitest, Deterministic Fake Clock)
 
-1. **`ui/src/browser/bandwidthCoordinator.test.ts`**:
+1. **`3d-ui/src/browser/bandwidthCoordinator.test.ts`**:
    - **Boot Gate Lock:** `isIdleBandwidth()` is `false` before `markBootReady()`, even when all activities are `false` and $10\text{ s}$ pass.
    - **Quiet Window Hysteresis:** When `tiles-streaming` transitions `true` $\to$ `false` at $t = 1000\text{ ms}$, `isIdleBandwidth()` remains `false` at $t = 1999\text{ ms}$ and becomes `true` at $t = 2000\text{ ms}$.
    - **Burst Reset:** If `aircraft-model` becomes `true` at $t = 1500\text{ ms}$ and `false` at $t = 1800\text{ ms}$, the quiet window resets and does not expire until $t = 2800\text{ ms}$.
@@ -545,7 +545,7 @@ Update `warmPages` in `ui/vite/index.mjs:282-334`:
      - When `connection()` returns `undefined` and observed startup transfers show $400\text{ KB/s}$ at $80\text{ ms}$ RTT, `isPrefetchVetoed()` is `false` and `quietWindowMs` is $1000\text{ ms}$.
      - When `connection()` returns `undefined` and observed startup transfers show $25\text{ KB/s}$ over $64\text{ KB}$ (throttled 2G), `isPrefetchVetoed()` becomes `true` (suppressing `idle` prefetches).
      - When `connection()` returns `undefined` and observed RTT is $380\text{ ms}$ (3G), `quietWindowMs` scales to $2000\text{ ms}$.
-2. **`ui/src/browser/lazyFeature.test.ts`**:
+2. **`3d-ui/src/browser/lazyFeature.test.ts`**:
    - **Idle-to-Intent Promotion After `startIdle()`:** Define `featureA` (`idle`, 3 chunks) and `featureB` (`idle`, `tabs: ["controls"]`, 2 chunks). Call `startIdle()`. While `featureA` chunk 1 is loading, hover `[data-tab-id="controls"]` for $40\text{ ms}$. Verify `featureB`'s chunks jump ahead of `featureA` chunk 2 and dispatch immediately on chunk 1 completion without waiting for `requestIdleCallback` or $T_{\text{quiet}}$.
    - **40 ms Hover Micro-Dwell:** Dispatch `pointerover` followed by `pointerout` at $20\text{ ms}$ on `[data-tab-id="controls"]` $\to$ zero `<link>` elements added. Dispatch `pointerover` and hold for $40\text{ ms}$ $\to$ `<link rel="modulepreload">` added. Dispatch `focusin` $\to$ immediate ($0\text{ ms}$) `<link rel="modulepreload">`.
    - **Mid-Feature Yielding:** `featureA` has 3 chunks `[c1, c2, c3]`. `c1` starts preloading in `idle`. While `c1` is in flight, `tilesStreaming` becomes `true`. `c1` fires `load`. Verify `c2` is **not** appended until `tilesStreaming` becomes `false` **and** $1000\text{ ms}$ quiet window + `requestIdleCallback` complete.
@@ -577,10 +577,10 @@ Using the methodology in `startup-loading.md` (Headless Chrome with WebGPU on Me
 
 ## 10. Order of Implementation Work
 
-1. **Step 1 — Shared Bandwidth Coordinator & Lazy Feature Runtime (`@foss-earth/ui`)**:
-   - Create `ui/src/browser/bandwidthCoordinator.ts` and `ui/src/browser/lazyFeature.ts` (plus unit tests in `ui/src/browser/*.test.ts`).
-   - Export from `ui/src/browser/index.ts`.
-   - Move `lazyFeatures()` plugin into `ui/vite/index.mjs` (with `waitFor`, `pages`, post-order `urls`, and `styles` support) and update `warmPages()` in `ui/vite/index.mjs` to `WARM_AT_ONCE = 1` with `fetchpriority="low"` and resource-timing quiet gating.
+1. **Step 1 — Shared Bandwidth Coordinator & Lazy Feature Runtime (`@g-ai/3d-ui`)**:
+   - Create `3d-ui/src/browser/bandwidthCoordinator.ts` and `3d-ui/src/browser/lazyFeature.ts` (plus unit tests in `3d-ui/src/browser/*.test.ts`).
+   - Export from `3d-ui/src/browser/index.ts`.
+   - Move `lazyFeatures()` plugin into `3d-ui/vite/index.mjs` (with `waitFor`, `pages`, post-order `urls`, and `styles` support) and update `warmPages()` in `3d-ui/vite/index.mjs` to `WARM_AT_ONCE = 1` with `fetchpriority="low"` and resource-timing quiet gating.
 2. **Step 2 — FOSS Earth App & Tour Adoption (`foss-earth/app`, `UMN-VR/tour`)**:
    - Re-export the runtime and Vite plugin from `foss-earth/shell` and `foss-earth/vite` so existing imports remain compatible.
    - Wire `runtime.isStreamingTiles` and `runtime.onMapDownloadRateChange` into `getPageBandwidthCoordinator()` in `createGlobeApp.ts`.

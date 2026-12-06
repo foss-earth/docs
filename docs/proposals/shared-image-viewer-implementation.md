@@ -34,8 +34,8 @@ Paths below are relative to `/Users/felg/gh/foss-earth`, using the pre-migration
 | `360/src/look.ts`, `browserInput.ts` | Existing look model and browser binder; zoom changes FOV without an anchor. Touch pinch does not account for midpoint translation. |
 | `360/src/math.ts` | Shared view-ray math exists. The existing “flat window” is an orb appearance, not a flat photograph. |
 | `360/src/panels.ts` | One active panorama's details/settings tabs, not independent image document tabs. |
-| `ui/src/windowing/core/workspaceState.ts` | Existing open/select/close/move operations; a tab ID belongs to one side. |
-| `ui/src/shell/WindowOverlay.tsx`, `compactWorkspace.ts` | Active-tab visibility and responsive folding exist. Folding currently changes presented slot membership. |
+| `3d-ui/src/windowing/core/workspaceState.ts` | Existing open/select/close/move operations; a tab ID belongs to one side. |
+| `3d-ui/src/shell/WindowOverlay.tsx`, `compactWorkspace.ts` | Active-tab visibility and responsive folding exist. Folding currently changes presented slot membership. |
 | `app/src/shell/WindowOverlay.tsx` | Additional-tab composition exists, but its ordinary wrapper appends preset controls and is unsuitable for a non-scrolling image surface. |
 | `app/src/styles/base.css`, `engine/src/babylon/uiOcclusion.ts` | Split presentation physically places the canvas below the tab band; overlay panels mask world drawing. |
 | `images/src/contracts.ts`, `records.ts` | Existing asset/role/sampling contracts assume panoramas in several places. Persisted source URLs are HTTP(S); local files require a resolver. |

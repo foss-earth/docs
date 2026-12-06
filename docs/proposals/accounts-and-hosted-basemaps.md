@@ -66,11 +66,11 @@ forwards `/v1/3dtiles/…`.
 | Earth app mounts the panel and passes the credential | `foss-earth/app` | `foss-earth` |
 | Tour does the same | `UMN-VR/tour` | the tour |
 | Flight does the same | `0SFS/fly` | the flight app |
-| Clearing a sign-in when site data is cleared | `foss-earth/ui` | `@foss-earth/ui` browser data |
+| Clearing a sign-in when site data is cleared | `g-AI-org/3d-ui` | `@g-ai/3d-ui` browser data |
 | This decision record | `foss-earth/docs` | this file |
 
 `@foss-earth/auth` is the common component. The three apps link it the same
-way they link `@foss-earth/ui` (`file:../auth` in a side-by-side checkout).
+way they link `@g-ai/3d-ui` (`file:../auth` in a side-by-side checkout).
 It draws with the DOM, as the engine's panels do, so a host does not have to
 be React. It does not import Babylon, the engine, or a host's settings
 registry.
@@ -312,7 +312,7 @@ Clearing site data in the Browser data review deletes `foss-earth.auth`
 along with the rest of that origin's `localStorage`. **Keep API keys** does
 not keep the sign-in. The sign-in is not an API key. The Google and CARTO
 device keys stay under that checkbox, as they do now
-(`ui/src/browser/browserData.ts`).
+(`3d-ui/src/browser/browserData.ts`).
 
 ## Hosted tiles
 
@@ -615,7 +615,7 @@ Observed in the working copies on 2026-10-27:
 - `app/src/app/createGlobeApp.ts` reads `options.googleApiKey` and the saved
   key. The Earth host resolves the credential before that, and passes
   either the device key or the hosted credential.
-- `ui/src/browser/browserData.ts` clears site storage and optionally keeps
+- `3d-ui/src/browser/browserData.ts` clears site storage and optionally keeps
   the Google and CARTO keys. It learns the `foss-earth.auth` key.
 - Flight documents the device key in `fly/README.md`. The public flight
   build gains the account origin and the panel. It does not gain a compiled

@@ -83,7 +83,7 @@ When checking the retained `eac-prototype/` package, follow its
 
 The University of Minnesota tour is a second site,
 https://umn-vr.github.io/tour/. It is built from `~/gh/UMN-VR/tour` against
-these same sibling checkouts (`foss-earth` and `@foss-earth/ui` are `file:`
+these same sibling checkouts (`foss-earth` and `@g-ai/3d-ui` are `file:`
 links), so a globe change is not on the tour until the tour is published too.
 `npm run deploy` there records what the tour is built from in its
 `deployed-from.json`, as the app's deploy does. It then builds and pushes the
@@ -101,7 +101,7 @@ cd ~/gh/UMN-VR/tour && npm run deploy
 The published apps isolate their pages, so the threaded WebAssembly sky can share memory with
 its workers. GitHub Pages cannot send the headers that do it, so the app's service worker adds
 them, and a first visit reloads once to be answered by it
-([app-files.md](https://github.com/foss-earth/ui/blob/main/docs/app-files.md#cross-origin-isolation)).
+([app-files.md](https://github.com/g-AI-org/3d-ui/blob/main/docs/app-files.md#cross-origin-isolation)).
 A build does this unless `FOSS_EARTH_ISOLATION` says otherwise when it is built: `report-only`
 sends only the report-only headers, which block nothing, and `off` builds the app as it was
 before. Both deploys pass the variable to the build, and build again when the published page
