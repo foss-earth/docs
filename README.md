@@ -72,6 +72,7 @@ Design records. A page stays here until a Current guide describes the behavior. 
 - [Terrain view, proximity, and priority LOD](docs/proposals/terrain-view-proximity-priority-lod.md): view-direction detail separated from proximity detail; proximity and line-of-sight are implemented, and the weighted-priority architecture remains proposed
 - [Hybrid map rendering](docs/proposals/hybrid-map-rendering.md): a second raster basemap on the same terrain mesh, outside the first basemap's coverage; Google 3D Tiles stay a whole-map mode
 - [Procedural ocean](docs/proposals/procedural-ocean.md): sea tiles leave the imagery atlas and the fine mesh, and a lit water colour takes their place
+- [Geographic catalogue](docs/proposals/geographic-place-labels.md): runway thresholds are packed in `foss-earth/gazetteer` and served from `foss-earth/gazetteer-data`; the place-name index and the vector overlay are still open
 
 Archive:
 
