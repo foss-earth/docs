@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recreating USGS Imagery Topo — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --code-bg: #eef1f4;
+      --measured-bg: #e8f7ee;
+      --measured-fg: #0f6b3a;
+      --measured-border: #9cdbb6;
+      --inference-bg: #fff4e5;
+      --inference-fg: #8a4b08;
+      --inference-border: #f0c283;
+      --warn-bg: #fdecec;
+      --warn-fg: #9c1c1c;
+      --warn-border: #f2b4b4;
+      --proposal-bg: #eef6ff;
+      --proposal-fg: #0b4f96;
+      --proposal-border: #a7cdf5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --code-bg: #21262d;
+        --measured-bg: #112a1d;
+        --measured-fg: #56d364;
+        --measured-border: #235c3a;
+        --inference-bg: #2c210e;
+        --inference-fg: #e3b341;
+        --inference-border: #6b4e16;
+        --warn-bg: #321619;
+        --warn-fg: #ff7b72;
+        --warn-border: #7a292d;
+        --proposal-bg: #13233a;
+        --proposal-fg: #79c0ff;
+        --proposal-border: #254d80;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 68rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4.5rem;
+    }
+    h1, h2, h3, h4 { line-height: 1.25; margin-top: 2.1rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.38rem; border-bottom: 1px solid var(--border); padding-bottom: 0.32rem; }
+    h3 { font-size: 1.1rem; margin-top: 1.5rem; }
+    h4 { font-size: 0.98rem; margin-top: 1.15rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.87em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+    pre code { background: transparent; padding: 0; font-size: inherit; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1rem;
+      color: var(--muted);
+      font-size: 0.91rem;
+      margin: 0.75rem 0 1.4rem;
+    }
+    .tag {
+      display: inline-block;
+      font-weight: 600;
+      padding: 0.12rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      letter-spacing: 0.01em;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .tag-measured {
+      background: var(--measured-bg);
+      color: var(--measured-fg);
+      border: 1px solid var(--measured-border);
+    }
+    .tag-inference {
+      background: var(--inference-bg);
+      color: var(--inference-fg);
+      border: 1px solid var(--inference-border);
+    }
+    .tag-proposal {
+      background: var(--proposal-bg);
+      color: var(--proposal-fg);
+      border: 1px solid var(--proposal-border);
+    }
+    .tag-warn {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border: 1px solid var(--warn-border);
+    }
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.95rem 1.2rem;
+      margin: 1.25rem 0 1.75rem;
+      font-size: 0.94rem;
+    }
+    .toc strong { display: block; margin-bottom: 0.45rem; }
+    .toc ol { margin: 0; padding-left: 1.35rem; columns: 2; column-gap: 2rem; }
+    @media (max-width: 720px) { .toc ol { columns: 1; } }
+    .toc li { margin: 0.22rem 0; break-inside: avoid; }
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1.25rem 0;
+    }
+    .callout.measured { border-left-color: var(--measured-fg); background: var(--measured-bg); }
+    .callout.inference { border-left-color: var(--inference-fg); background: var(--inference-bg); }
+    .callout.warn { border-left-color: var(--warn-fg); background: var(--warn-bg); }
+    .callout > strong:first-child { display: block; margin-bottom: 0.3rem; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0 1.4rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.89rem; }
+    th, td { border: 1px solid var(--border); padding: 0.5rem 0.62rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .nowrap { white-space: nowrap; }
+    .small { font-size: 0.85rem; color: var(--muted); }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 1.2rem;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.95rem;
+      font-size: 0.88rem;
+      margin: 1rem 0 1.5rem;
+    }
+    ul.compact li { margin: 0.3rem 0; }
+    footer {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Recreating USGS Imagery Topo</h1>
+    <div class="meta">
+      <span class="tag tag-measured">Approved &amp; Implemented</span>
+      <span>Date: 2026-12-06</span>
+      <span>Applies to: <code>foss-earth/engine</code>, <code>foss-earth/app</code>, <code>foss-earth/gazetteer</code>, <code>0sfs/fly</code>, <code>UMN-VR/tour</code></span>
+    </div>
+  </header>
+
+  <div class="legend">
+    <strong>Epistemic labels used throughout this document:</strong>
+    <span><span class="tag tag-measured">Measured fact</span> Directly observed from primary REST responses, Internet Archive snapshots, or codebase files on 2026-12-06.</span>
+    <span><span class="tag tag-inference">Inference</span> Cartographic interpretation, performance projection, or architectural recommendation derived from the measured facts.</span>
+  </div>
+
+  <div class="callout">
+    <strong>Executive Summary</strong>
+    <p>
+      <span class="tag tag-measured">Measured fact</span> On 2026-11-16, the USGS retired the cached <code>USGSImageryTopo</code> MapServer
+      (announcement posted 2026-10-13; no USGS replacement named). Every tile request now returns HTTP 404 and the service is absent from
+      <code>basemap.nationalmap.gov/arcgis/rest/services?f=json</code>. An interim fix switched FOSS Earth's default basemap to
+      <code>usgs-imagery</code> (<code>USGSImageryOnly</code>), and a shared retired-source detection dialog now handles future provider removals.
+    </p>
+    <p>
+      <span class="tag tag-inference">Inference</span> We can restore <strong>all</strong> practical functionality of USGS Imagery Topo — and improve on it with global coverage, crisp resolution at every zoom/3D angle, and zero reliance on slow dynamic ArcGIS servers — by combining our existing cached photographic basemap (<code>USGSImageryOnly</code> or any imagery source) with extensions to the
+      <a href="openfreemap-vector-layers.html">A6 provider-agnostic vector overlay</a>:
+      (1) decoding the remaining OpenFreeMap layers we already download (<code>waterway</code>, <code>water</code>, <code>park</code>, <code>aeroway</code>),
+      (2) generating terrain-matched elevation contours client-side in the worker/terrain pipeline from the Mapterhorn / AWS Terrarium DEM tiles we already stream,
+      (3) adding a USGS-inspired dark-imagery symbology theme and one-click <strong>Imagery Topo</strong> preset, and
+      (4) optionally publishing a compact public-domain USGS GNIS (and optionally PLSS/NHD) static tile pack on GitHub Pages modeled on
+      <a href="https://github.com/foss-earth/gazetteer"><code>foss-earth/gazetteer</code></a>.
+      <strong>No dual-raster basemap compositor is required</strong> for the recommended design.
+    </p>
+  </div>
+
+  <nav class="toc" aria-label="Table of contents">
+    <strong>Contents</strong>
+    <ol>
+      <li><a href="#sec-retirement">Retirement Context &amp; Primary Sources</a></li>
+      <li><a href="#sec-inventory">Feature Inventory of Retired USGSImageryTopo</a></li>
+      <li><a href="#sec-usgs-services">Live USGS &amp; BLM Service Measurements</a></li>
+      <li><a href="#sec-gap">Gap Analysis vs. Existing FOSS Earth Vector Overlay</a></li>
+      <li><a href="#sec-contours">Contours: Three-Way Comparison</a></li>
+      <li><a href="#sec-static-hosting">Static Hosting of Public-Domain USGS Extracts</a></li>
+      <li><a href="#sec-architecture">Fit to FOSS Earth A6 Architecture &amp; Compositing Question</a></li>
+      <li><a href="#sec-recommendation">Recommendation &amp; Phased Delivery Plan</a></li>
+      <li><a href="#sec-questions">Open Questions for Review</a></li>
+      <li><a href="#sec-followups">Cross-Repository Follow-ups (Not Edited)</a></li>
+    </ol>
+  </nav>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-retirement">1. Retirement Context &amp; Primary Sources</h2>
+
+  <p>
+    <span class="tag tag-measured">Measured fact</span> Primary sources consulted on 2026-12-06 (raw JSON/HTML captures retained locally in <code>foss-earth/docs/build/usgs-research/</code>):
+  </p>
+  <ul class="compact">
+    <li><strong>USGS retirement notice</strong> (2026-10-13; effective 2026-11-16): <a href="https://www.usgs.gov/the-national-map-data-delivery/news/imagery-topo-base-map-retirement">Imagery Topo Base Map Retirement</a>. States the retirement modernizes geospatial delivery and shifts resources to newer tools; names no replacement service.</li>
+    <li><strong>Live USGS basemap catalog</strong> (probed 2026-12-06): <code>https://basemap.nationalmap.gov/arcgis/rest/services?f=json</code> (HTTP 200, 526 ms, <code>CORS: *</code>) lists only four MapServers — <code>USGSHydroCached</code>, <code>USGSImageryOnly</code>, <code>USGSShadedReliefOnly</code>, <code>USGSTopo</code> — plus the <code>Utilities</code> folder (<code>Utilities/Geometry</code> GeometryServer, <code>Utilities/RasterUtilities</code> GPServer, <code>Utilities/Symbols</code> SymbolServer; none serve map tiles).</li>
+    <li><strong>Internet Archive Wayback Machine snapshots of <code>USGSImageryTopo</code></strong>:
+      <ul>
+        <li><code>MapServer?f=pjson</code> captured <strong>2026-11-11</strong> (5 days before retirement): ArcGIS 11.3, <code>singleFusedMapCache: true</code>, single pre-baked <code>Raster Layer</code> id 0, <code>minScale: 295,828,763.795777</code> (z1), <code>maxScale: 9,027.977411</code> (<strong>z16</strong>, 2.388657 m/px), <code>copyrightText: "USGS The National Map: Orthoimagery and US Topo. Data refreshed April, 2026.v1.2."</code>.</li>
+        <li><code>MapServer/layers?f=pjson</code> (2016-12-24, 2025-03-09, 2026-08-13) and <code>MapServer/legend?f=pjson</code> (2025-03-15): confirms <code>USGSImageryTopo</code> was published as a single fused 3-band RGB raster cache from at least late 2016 onward (no queryable sublayers exposed).</li>
+        <li><code>MapServer</code> HTML captured <strong>2013-07-07</strong> (<code>web.archive.org/web/20130707133057/.../USGSImageryTopo/MapServer</code>): preserves the full pre-flattened <strong>122 scale-banded sublayers</strong> organized from z0 (<code>1:584M Globe</code>) through z15 (<code>1:18K 24k QUAD</code>), giving exact primary-source scale entry points for every cartographic theme.</li>
+        <li>Archived tiles: Wayback CDX returned archived z0 tiles (2013-09-15 through 2023-05-31, ~18–25 KB JPEG); high-frequency CDX prefix queries for z4–z16 tiles were rate-limited with HTTP 503/timeouts by archive.org during probing.</li>
+      </ul>
+    </li>
+    <li><strong>Earlier FOSS Earth catalog survey</strong> (2026-11-04, 12 days before retirement): <a href="https://github.com/foss-earth/research/blob/main/docs/basemaps-observations.json"><code>research/docs/basemaps-observations.json</code></a> recorded all 5 USGS basemap services at z8/92/61: <code>USGSImageryTopo</code> (20,661 B JPEG), <code>USGSImageryOnly</code> (13,370 B JPEG), <code>USGSTopo</code> (24,982 B JPEG), <code>USGSHydroCached</code> (5,677 B PNG), and <code>USGSShadedReliefOnly</code> (5,578 B JPEG), all with <code>Access-Control-Allow-Origin: *</code> and <code>Cache-Control: max-age=86400</code>.</li>
+    <li><strong>Live sibling USGS &amp; BLM services</strong> (probed 2026-12-06): all services under <code>basemap.nationalmap.gov</code>, <code>carto.nationalmap.gov</code>, <code>hydro.nationalmap.gov</code>, <code>elevation.nationalmap.gov</code>, <code>index.nationalmap.gov</code>, and <code>gis.blm.gov/.../BLM_Natl_PLSS_CadNSDI</code>, plus live tile probes for Boulder Flatirons, CO (<code>z14/3400/6206</code>, bbox <code>-105.306, 39.997, -105.284, 40.014</code>).</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>Corrections to incomplete third-party summaries <span class="tag tag-measured">Measured fact</span></strong>
+    <ul class="compact">
+      <li><strong>Max zoom was z16, not z17.</strong> The 2026-11-11 <code>MapServer?f=pjson</code> declares <code>lods</code> 0–23 in the Web Mercator tiling schema, but clamps <code>maxScale</code> to <code>9027.977411</code> (level 16, <code>2.3887 m/px</code>) and explicitly states <em>"visible to the 1:9,028 scale"</em> in <code>serviceDescription</code>. (The same z16 clamp applies to live <code>USGSImageryOnly</code>, <code>USGSTopo</code>, <code>USGSHydroCached</code>, and <code>USGSShadedReliefOnly</code>.)</li>
+      <li><strong>No live queryable vector layers existed on the retired service.</strong> Since at least 2016, <code>USGSImageryTopo</code> exposed only layer 0 (<code>Raster Layer</code>, 3-band RGB). Vector overlays had been baked into the 256×256 <code>MIXED</code> JPEG/PNG cache server-side.</li>
+      <li><strong>PLSS was not listed in <code>USGSImageryTopo</code>'s document keywords or 2013 layer tree</strong>, though US Topo PDF quads include BLM PLSS CadNSDI where surveyed; we inventory BLM PLSS separately below because backcountry/aviation/land-use users often associate it with USGS topo maps.</li>
+    </ul>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-inventory">2. Feature Inventory of Retired USGSImageryTopo</h2>
+
+  <p>
+    <span class="tag tag-measured">Measured fact</span> The table below synthesizes the exact themes named in the 2026-11-11 <code>USGSImageryTopo</code>
+    <code>serviceDescription</code> and <code>documentInfo.Keywords</code> (<code>ngda, base map, elevation, shaded relief, contour, hydrography, water, governmental unit, boundary, administrative, geographic name, land cover, structure, transportation, road, railroad, trail, airport, runway, NAIP, Ortho, Imagery</code>), the 2013-07-07 122-sublayer scale tree, live <code>USGSTopo</code> <code>copyrightText</code> (refreshed 2026-09-04 v1.2), and live <code>carto/*</code> / <code>hydro/*</code> metadata.
+    Where 2013 stopped at z15 (1:18,056) and 2026 extended the cache to z16 (1:9,028), that extension is marked <span class="tag tag-inference">Inference</span>.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Feature / Theme</th>
+          <th>Zooms &amp; Scales in USGSImageryTopo</th>
+          <th>USGS / Upstream Dataset(s)</th>
+          <th>Coverage</th>
+          <th>Evidence Basis</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Small- &amp; Medium-Scale Base Imagery</strong></td>
+          <td>z0–z9<br><span class="small">1:591M – 1:1.15M</span></td>
+          <td>NASA Blue Marble: Next Generation; Landsat mosaic (also cited in <code>USGSImageryOnly</code>).</td>
+          <td>Global (coarse)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2026-11-11 <code>serviceDescription</code> + live <code>USGSImageryOnly</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Large-Scale Aerial Orthoimagery</strong></td>
+          <td>z10–z16<br><span class="small">1:578K – 1:9,028</span></td>
+          <td>USDA FSA NAIP 1 m leaf-on (CONUS, 2017–2021 in live <code>USGSImageryOnly</code>); USGS partner HRO (6 in–1 m); 10 m SPOT for Alaska (2020, view-only license); HI (2013), PR (2018), Territories (2012–2013).</td>
+          <td>US &amp; Territories (outside US falls back to coarse Landsat/Blue Marble)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2026-11-11 <code>USGSImageryTopo</code> + live <code>USGSImageryOnly</code> <code>serviceDescription</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Shaded Relief (Hillshade)</strong></td>
+          <td>z2–z16<br><span class="small">1:148M – 1:9,028</span></td>
+          <td>USGS EROS GMTED2010 (z1–z8, 1:296M–1:2.31M); 3D Elevation Program (3DEP) seamless DEM/LiDAR (z9–z16, 1:1.15M–1:9,028).</td>
+          <td>Global (z1–z8); US &amp; Territories (z9–z16)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 sublayer tree (<code>Elevation (Relief)</code> enters at z2) + live <code>USGSShadedReliefOnly</code> metadata.</td>
+        </tr>
+        <tr>
+          <td><strong>Elevation Contours &amp; Contour Labels</strong></td>
+          <td>z10–z16<br><span class="small">1:578K – 1:9,028</span><br><span class="small">(3M–600K small-scale 100 m in <code>carto/contours</code>; 100 ft z10–z11; 50 ft z12–z13; large-scale variable 10/20/40 ft + index/intermediate/depression z14–z16)</span></td>
+          <td>3DEP / legacy NED derived contours (note: sampled <code>carto/contours</code> layer 11 attributes still show <code>NEDRESOLUTION: 30, NEDDATE: 20091001</code>).</td>
+          <td>US &amp; Territories (CONUS, AK, HI, PR/VI)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 tree (<code>Elevation (Line)</code> enters at z10 <code>1:577K</code>) + live <code>carto/contours</code> layer scale bands. z16 extension <span class="tag tag-inference">Inference</span>.</td>
+        </tr>
+        <tr>
+          <td><strong>Hydrography (Streams, Rivers, Canals, Waterbodies, Wetlands)</strong></td>
+          <td>Fills: z0–z16<br>Outlines/Flowlines: z3–z16<br>High-res NHD lines: z10–z16<br><span class="small">1:578K – 1:9,028</span></td>
+          <td>National Hydrography Dataset (NHD 1:24,000 high-res), EPA NHDPlus medium-res, USGS Small-Scale Hydrography, NOAA NCEI ETOPO1 / U.S. Coastal Relief Model (bathymetry in <code>USGSTopo</code>/<code>USGSHydroCached</code>). Migrating to 3DHP.</td>
+          <td>Global (coarse oceans/lakes z0–z9); US 1:24k high-res (z10–z16)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 tree (<code>Hydrography (Fill)</code> z0, <code>Hydrography (Outline)</code> z3) + live <code>USGSHydroCached</code> &amp; <code>hydro/nhd</code> (<code>minScale 577,790</code>).</td>
+        </tr>
+        <tr>
+          <td><strong>Administrative &amp; Governmental Boundaries</strong></td>
+          <td>Outlines: z0–z16<br>Fills/Tinting (parks, forests, reservations): z2–z16</td>
+          <td>National Boundaries Dataset (NBD), U.S. Dept. of State HIU (international borders), Natural Earth, U.S. Census TIGER/Line.</td>
+          <td>Global (international); US (states, counties, federal/tribal lands, municipalities)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 tree (<code>Boundary (Outline)</code> z0, <code>Boundary (Fill)</code> z2) + live <code>USGSTopo</code> &amp; <code>carto/govunits</code> (42 layers).</td>
+        </tr>
+        <tr>
+          <td><strong>Transportation (Roads, Highways, Railroads, Trails, Airports/Runways)</strong></td>
+          <td>z4–z16<br><span class="small">Major highways z4–z7; state/local roads, railroads, trails &amp; runways z8–z16</span></td>
+          <td>National Transportation Dataset (NTD), U.S. Census TIGER/Line roads, USFS Road &amp; Trail data (<code>carto/transportation</code> layer 37 includes USFS OHV/trail attributes).</td>
+          <td>US &amp; Territories (major global context from Natural Earth at small scales)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 tree (<code>Transportation</code> enters at z4 <code>1:37M</code>) + 2026 keywords + live <code>carto/transportation</code> (39 layers).</td>
+        </tr>
+        <tr>
+          <td><strong>Geographic Names (Populated Places, Physical Landforms, Hydro Names)</strong></td>
+          <td>z4–z16<br><span class="small">Continents/countries/states z4–z7; cities/towns z7–z16; peaks, ridges, canyons, valleys, springs, creeks z10–z16</span></td>
+          <td>USGS Geographic Names Information System (GNIS); Natural Earth / international names outside US.</td>
+          <td>Global (major places); US &amp; Territories (full GNIS physical &amp; cultural gazetteer)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 tree (<code>Geographic Name</code> enters at z4) + live <code>carto/geonames</code> (15 layers) + GNIS bulk download.</td>
+        </tr>
+        <tr>
+          <td><strong>Structures &amp; Cultural POIs</strong></td>
+          <td>z8–z16<br><span class="small">1:2.3M – 1:9,028 (campgrounds, schools, hospitals, cemeteries, fire/police, dams, towers)</span></td>
+          <td>National Structures Dataset (NSD, USGS TNM / Oak Ridge / state partners).</td>
+          <td>US &amp; Territories</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2013 tree (<code>Structure</code> enters at z8 <code>1:2.3M</code>) + live <code>carto/structures</code> (70 layers).</td>
+        </tr>
+        <tr>
+          <td><strong>Land Cover / Protected Areas Context</strong></td>
+          <td>Minimal over orthoimagery; boundary outlines &amp; woodland/park tints on <code>USGSTopo</code> (z2–z16)</td>
+          <td>National Land Cover Database (NLCD), USGS Global Ecosystems, PAD-US / NBD protected areas.</td>
+          <td>US (NLCD/NBD); Global (USGS Global Ecosystems)</td>
+          <td><span class="tag tag-measured">Measured fact</span> 2026 keywords + live <code>USGSTopo</code> <code>copyrightText</code>. Omission of opaque NLCD fill over aerial imagery is an <span class="tag tag-inference">Inference</span>.</td>
+        </tr>
+        <tr>
+          <td><strong>PLSS (Township / Range / Section Grid)</strong></td>
+          <td>Not in 2013 <code>USGSImageryTopo</code> tree or 2026 keywords; appears on US Topo PDFs (z11–z16, 1:500K–1:24K)</td>
+          <td>Bureau of Land Management (BLM) PLSS CadNSDI (30 public-land states; excludes original 13 colonies + TX, HI, ME, VT, KY, TN, WV).</td>
+          <td>US Public Land States only</td>
+          <td><span class="tag tag-measured">Measured fact</span> Absent from 2013/2026 <code>USGSImageryTopo</code> metadata; verified live on <code>gis.blm.gov</code> (Township <code>minScale 4M</code>, Section <code>500K</code>, Intersected <code>200K</code>).</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-usgs-services">3. Live USGS &amp; BLM Service Measurements</h2>
+
+  <p>
+    <span class="tag tag-measured">Measured fact</span> Every catalog listed below was inventoried and probed live on 2026-12-06 from a single workstation against Boulder Flatirons, Colorado (<code>z14/3400/6206</code>, Web Mercator bbox <code>-11722625, 4865942, -11720179, 4868388</code>; WGS84 <code>-105.306, 39.997, -105.284, 40.014</code>). All USGS and BLM federal data are U.S. Government Works (public domain under 17 U.S.C. § 105), free, and require no API key, except Alaska 10 m SPOT imagery (view-only license restriction noted in <code>USGSImageryOnly</code>).
+  </p>
+
+  <h3>3.1 Cached Tile Basemaps &amp; Existing FOSS Earth Streams (Benchmark Tile z14/3400/6206)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Service / Endpoint</th>
+          <th>Cached?</th>
+          <th>Format</th>
+          <th>Status</th>
+          <th class="num">Latency</th>
+          <th class="num">Payload</th>
+          <th>CORS</th>
+          <th>Cache-Control &amp; License / Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>basemap.nationalmap.gov/.../USGSImageryOnly/MapServer/tile/14/6206/3400</code></td>
+          <td>Yes (z0–16)</td>
+          <td>256×256 JPEG (RGB)</td>
+          <td>200</td>
+          <td class="num">392 ms</td>
+          <td class="num">30.4 KB</td>
+          <td><code>*</code></td>
+          <td><code>max-age=86400</code> · US PD (AK SPOT view-only), free, no key. Refreshed June 2024 v1.2.</td>
+        </tr>
+        <tr>
+          <td><code>basemap.nationalmap.gov/.../USGSTopo/MapServer/tile/14/6206/3400</code></td>
+          <td>Yes (z0–16)</td>
+          <td>256×256 JPEG (RGB)</td>
+          <td>200</td>
+          <td class="num">312 ms</td>
+          <td class="num">25.8 KB</td>
+          <td><code>*</code></td>
+          <td><code>max-age=86400</code> · US PD + OSM/Natural Earth/TIGER credits, free, no key. Refreshed Sept 4, 2026 v1.2.</td>
+        </tr>
+        <tr>
+          <td><code>basemap.nationalmap.gov/.../USGSHydroCached/MapServer/tile/14/6206/3400</code></td>
+          <td>Yes (z0–16)</td>
+          <td>256×256 <strong>PNG RGBA</strong> (<code>color_type=6</code>, transparent)</td>
+          <td>200</td>
+          <td class="num">403 ms</td>
+          <td class="num">2.0 KB</td>
+          <td><code>*</code></td>
+          <td><code>max-age=86400</code> · US PD (NHD), free, no key. Refreshed Sept 2026 v1.1.</td>
+        </tr>
+        <tr>
+          <td><code>basemap.nationalmap.gov/.../USGSShadedReliefOnly/MapServer/tile/14/6206/3400</code></td>
+          <td>Yes (z1–16)</td>
+          <td>256×256 JPEG (RGB, opaque)</td>
+          <td>200</td>
+          <td class="num">309 ms</td>
+          <td class="num">12.6 KB</td>
+          <td><code>*</code></td>
+          <td><code>max-age=86400</code> · US PD (3DEP + GMTED2010), free, no key. Refreshed Sept 2025 v1.1.</td>
+        </tr>
+        <tr>
+          <td><code>tiles.openfreemap.org/planet/20261122_124456_pt/14/3400/6206.pbf</code></td>
+          <td>Yes (z0–14)</td>
+          <td>MVT PBF (gzip)</td>
+          <td>200</td>
+          <td class="num">240 ms</td>
+          <td class="num">13.2 KB</td>
+          <td><code>*</code></td>
+          <td><code>max-age=315360000</code> · ODbL (OSM) / OpenMapTiles schema, free, no key, global.</td>
+        </tr>
+        <tr>
+          <td><code>tiles.mapterhorn.com/14/3400/6206.webp</code></td>
+          <td>Yes (z0–17)</td>
+          <td>512×512 Terrarium WebP DEM</td>
+          <td>200</td>
+          <td class="num">832 ms</td>
+          <td class="num">157.3 KB</td>
+          <td><code>*</code></td>
+          <td><code>max-age=604800</code> · Open DEM blend (3DEP in US, Copernicus/FabDEM/etc. globally), free, no key.</td>
+        </tr>
+        <tr>
+          <td><code>s3.amazonaws.com/elevation-tiles-prod/terrarium/14/3400/6206.png</code></td>
+          <td>Yes (z0–15)</td>
+          <td>256×256 Terrarium PNG DEM</td>
+          <td>200</td>
+          <td class="num">353 ms</td>
+          <td class="num">121.2 KB</td>
+          <td><code>*</code></td>
+          <td>Mapzen/AWS Open Data (3DEP/SRTM/GMTED/ETOPO1), free, no key, global.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>3.2 Dynamic USGS &amp; BLM Services (<code>carto</code>, <code>hydro</code>, <code>elevation</code>, <code>index</code>, <code>gis.blm.gov</code>)</h3>
+  <p>
+    <span class="tag tag-measured">Measured fact</span> <strong>Every single MapServer across <code>carto.nationalmap.gov</code> (7 services), <code>hydro.nationalmap.gov</code> (4 services), <code>index.nationalmap.gov</code> (5 services), and <code>gis.blm.gov/.../BLM_Natl_PLSS_CadNSDI</code> has <code>singleFusedMapCache: false</code>.</strong> None serve pre-baked tiles; all render dynamically on <code>/export</code> with <code>Cache-Control: max-age=0,must-revalidate</code>. All support vector queries in <code>JSON, geoJSON, PBF</code> (<code>maxRecordCount: 2000</code>). <code>elevation.nationalmap.gov/.../3DEPElevation</code> is a dynamic <code>ImageServer</code>.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Server &amp; Service</th>
+          <th class="num">Layers</th>
+          <th>Query Formats</th>
+          <th>Measured 256×256 <code>export</code> (Boulder z14)</th>
+          <th>Measured Vector <code>query</code> (Boulder z14)</th>
+          <th>CORS</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>carto.nationalmap.gov/.../contours/MapServer</code></td>
+          <td class="num">36</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td><span class="tag tag-warn">Timeout &gt;25,117 ms</span></td>
+          <td>Layer 25 (Large-Scale Index): GeoJSON <span class="tag tag-warn">timeout &gt;20,124 ms</span>; PBF <strong>8,811 ms</strong> (131 KB).<br>Layer 11 (100-ft Index): GeoJSON <strong>1,934 ms</strong>, <strong>3.75 MB</strong> for 11 unclipped polylines!</td>
+          <td><code>*</code></td>
+          <td>Scale bands: 3M–600K, 600K–150K (100 ft), 150K–50K (50 ft), &lt;50K (variable). Sampled l11 features show 2009 30 m NED provenance.</td>
+        </tr>
+        <tr>
+          <td><code>carto.nationalmap.gov/.../geonames/MapServer</code></td>
+          <td class="num">15</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>200 · <strong>1,576 ms</strong> · 886 B PNG</td>
+          <td>Layer 6 (Streams): <strong>556 ms</strong>, 3.2 KB (12 features).<br>Layer 7 (Hydro): <strong>357 ms</strong>, 1.6 KB (9 features).<br>Layer 0/5: HTTP 200 with JSON error <code>code: 400</code> (group/invalid layer).</td>
+          <td><code>*</code></td>
+          <td>Refreshed Oct 2026. Dynamic <code>max-age=0</code>; unsuited to high-rate tile panning.</td>
+        </tr>
+        <tr>
+          <td><code>carto.nationalmap.gov/.../govunits/MapServer</code></td>
+          <td class="num">42</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>200 · <strong>863 ms</strong> · 7.7 KB PNG</td>
+          <td>Layer 2: <strong>727 ms</strong>, <strong>307 KB</strong> (1 unclipped polygon!).</td>
+          <td><code>*</code></td>
+          <td>Refreshed Oct 2026. Unclipped polygons make per-tile bbox queries huge.</td>
+        </tr>
+        <tr>
+          <td><code>carto.nationalmap.gov/.../transportation/MapServer</code></td>
+          <td class="num">39</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>200 · <strong>5,514 ms</strong> · 6.1 KB PNG</td>
+          <td>Layer 37 (Trails): <strong>1,882 ms</strong>, 223 KB (94 features, includes USFS trail attributes).</td>
+          <td><code>*</code></td>
+          <td>Combines NTD, TIGER/Line, USFS roads/trails. Far too slow for live per-tile rendering.</td>
+        </tr>
+        <tr>
+          <td><code>carto.nationalmap.gov/.../structures/MapServer</code></td>
+          <td class="num">70</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>200 · <strong>606 ms</strong> · 886 B PNG</td>
+          <td>Not individually queried (70 sublayers).</td>
+          <td><code>*</code></td>
+          <td>NSD (schools, hospitals, cemeteries, fire/police, campgrounds, etc.).</td>
+        </tr>
+        <tr>
+          <td><code>carto.nationalmap.gov/.../map_indices</code> &amp; <code>selectable_polygons</code></td>
+          <td class="num">12 / 15</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>Not probed (quad index / download selectors)</td>
+          <td>Meta 329–338 ms.</td>
+          <td><code>*</code></td>
+          <td>USGS quadrangle footprints and selection masks; not part of visual Imagery Topo map.</td>
+        </tr>
+        <tr>
+          <td><code>hydro.nationalmap.gov/.../nhd/MapServer</code></td>
+          <td class="num">13</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>200 · <strong>1,851 ms</strong> · 21.3 KB PNG</td>
+          <td>Layer 6 (Flowline): <strong>451 ms</strong>, 36.5 KB (16 features).</td>
+          <td><code>*</code></td>
+          <td><code>minScale 577,790</code> (z10). Also <code>NHDPlus_HR</code> (13 layers, meta 452 ms) &amp; <code>wbd</code> (9 layers, Map+FeatureServer).</td>
+        </tr>
+        <tr>
+          <td><code>hydro.nationalmap.gov/.../3DHP_all/MapServer</code></td>
+          <td class="num">9</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>200 · <strong>1,845 ms</strong> · 9.4 KB PNG</td>
+          <td>Layer 50 (Flowline): <strong>745 ms</strong>, 49.6 KB (16 features).</td>
+          <td><code>*</code></td>
+          <td>Next-gen 3D Hydrography Program (MapServer + FeatureServer). Refreshed Sept 2026.</td>
+        </tr>
+        <tr>
+          <td><code>elevation.nationalmap.gov/.../3DEPElevation/ImageServer</code></td>
+          <td class="num">0</td>
+          <td>ImageServer (<code>exportImage</code>)</td>
+          <td>200 · <strong>10,661 ms</strong> · 263 KB F32 TIFF</td>
+          <td>N/A (raster elevation only).</td>
+          <td><code>*</code></td>
+          <td><code>max-age=43200</code>. 10.7 s per 256×256 tile makes it unusable live compared to Mapterhorn/Terrarium.</td>
+        </tr>
+        <tr>
+          <td><code>index.nationalmap.gov</code> (5 services)</td>
+          <td class="num">1–31</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>Not probed (footprint indexes only)</td>
+          <td>Meta 293–334 ms (<code>3DEPElevationIndex</code>, <code>NHDPlus_HR_Index</code>, <code>USGS_Seamless1m_Index</code>, <code>USGSNAIPImageryIndex</code>, <code>USTopoAvailability</code>).</td>
+          <td><code>*</code></td>
+          <td>Coverage/vintage metadata indexes only; no cartographic map features.</td>
+        </tr>
+        <tr>
+          <td><code>gis.blm.gov/.../Cadastral/BLM_Natl_PLSS_CadNSDI/MapServer</code></td>
+          <td class="num">4</td>
+          <td>JSON, geoJSON, PBF</td>
+          <td>Not probed (dynamic only)</td>
+          <td>Layer 1 (PLSS Township): <strong>260 ms</strong>, 30.3 KB (4 features, <code>TWNSHPLAB: "1S 70W"</code>).</td>
+          <td>Echoes request <code>Origin</code></td>
+          <td>4 layers: State (0), Township (1, 1:4M), Section (2, 1:500K), Intersected (3, 1:200K). Dynamic, <code>max-age=0</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout inference">
+    <strong>Why live USGS <code>carto</code> / <code>hydro</code> endpoints cannot be tiled directly <span class="tag tag-inference">Inference</span></strong>
+    At 600 ms to &gt;25,000 ms per single 256×256 tile with <code>Cache-Control: max-age=0,must-revalidate</code>, panning a 3D viewport that requests 20–40 tiles per view change would stall for tens of seconds, return unclipped multi-megabyte geometries (3.75 MB for 11 contour lines on layer 11; 307 KB for one county polygon), and risk hitting USGS rate limits. Live <code>carto</code>/<code>hydro</code> services are appropriate for offline/CI data extraction or occasional point inspection — not interactive globe tile streaming.
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-gap">4. Gap Analysis vs. Existing FOSS Earth Vector Overlay</h2>
+
+  <p>
+    <span class="tag tag-measured">Measured fact</span> FOSS Earth's shipped A6 vector overlay
+    (<a href="https://github.com/foss-earth/engine/blob/main/src/vector/openMapTiles.ts"><code>engine/src/vector/openMapTiles.ts</code></a>)
+    already streams OpenFreeMap OpenMapTiles MVT tiles (<code>z0–14</code>, ~13.2 KB gzipped at z14, 240 ms, <code>CORS: *</code>, ODbL, no key).
+    OpenFreeMap's TileJSON exposes <strong>16 layers</strong>; FOSS Earth currently decodes <strong>9</strong> of them and skips <strong>7</strong> that are already inside every downloaded PBF tile at zero additional network cost.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>USGS Imagery Topo Feature</th>
+          <th>Status in FOSS Earth Today <span class="tag tag-measured">Measured fact</span></th>
+          <th>Already in Downloaded OpenFreeMap PBF?</th>
+          <th>Remaining Gap vs. USGS Imagery Topo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Orthoimagery</strong></td>
+          <td>Shipped (<code>usgs-imagery</code> = <code>USGSImageryOnly</code>, z0–16, default basemap).</td>
+          <td>N/A (raster basemap)</td>
+          <td>None for imagery itself (same underlying USDA NAIP / Blue Marble cache).</td>
+        </tr>
+        <tr>
+          <td><strong>Shaded Relief</strong></td>
+          <td>3D terrain mesh already lit by dynamic Sun/atmosphere shader in Babylon.</td>
+          <td>N/A (3D terrain lighting)</td>
+          <td>In 3D/oblique views, dynamic terrain lighting surpasses static baked hillshade. In flat 2D/top-down views, subtle terrain hillshade shading is optional.</td>
+        </tr>
+        <tr>
+          <td><strong>Roads, Highways, Railroads, Trails</strong></td>
+          <td>Decoded from <code>transportation</code> &amp; <code>transportation_name</code>; rendered as classed ground ribbons + shields/street names.</td>
+          <td>Yes (<code>transportation</code> includes <code>rail</code>, <code>track</code>, <code>path</code> subclasses).</td>
+          <td>USGS-style symbology (railroad crossties/dashes, dashed backcountry trails, USFS road numbers, clearer dark-imagery casing/halos).</td>
+        </tr>
+        <tr>
+          <td><strong>Administrative Boundaries</strong></td>
+          <td>Decoded from <code>boundary</code> (<code>admin_level</code> 2, 4, 6 = country, state, county).</td>
+          <td>Yes (plus <code>park</code> layer for national parks, forests, wilderness, protected areas).</td>
+          <td><code>park</code> layer is not yet decoded; federal/tribal land outlines &amp; subtle green border casings are missing.</td>
+        </tr>
+        <tr>
+          <td><strong>Populated Place Labels &amp; Summits</strong></td>
+          <td>Decoded from <code>place</code> + <code>mountain_peak</code> (with elevation) + <code>aerodrome_label</code>.</td>
+          <td>Yes.</td>
+          <td>OSM <code>mountain_peak</code> covers named peaks well, but lacks thousands of minor US GNIS physical landforms (ridges, valleys, canyons, gulches, gaps, saddles, springs, flats, basins, capes, islands).</td>
+        </tr>
+        <tr>
+          <td><strong>Hydrography (Streams, Lakes, Names)</strong></td>
+          <td>Only <code>water_name</code> point/line labels decoded today; <code>waterway</code> and <code>water</code> are skipped!</td>
+          <td><strong>Yes!</strong> <code>waterway</code> (rivers, streams, canals + names) and <code>water</code> (lakes, reservoirs, ponds, intermittent water) are already in the PBF.</td>
+          <td>Decoding <code>waterway</code> + <code>water</code> closes ~80% of the visual hydro gap globally at zero extra bandwidth. Remaining US-specific gap: very small NHD 1:24k intermittent creeks/washes and authoritative GNIS stream/spring names in remote areas where OSM is sparse.</td>
+        </tr>
+        <tr>
+          <td><strong>Airports &amp; Runways</strong></td>
+          <td>Shipped via static <a href="https://github.com/foss-earth/gazetteer"><code>foss-earth/gazetteer</code></a> + <code>aerodrome_label</code>.</td>
+          <td>Yes (<code>aeroway</code> runways/taxiways also in PBF, not yet decoded).</td>
+          <td>Minimal — gazetteer already covers airports; decoding <code>aeroway</code> adds crisp runway outlines on imagery if desired.</td>
+        </tr>
+        <tr>
+          <td><strong>Structures / Cultural POIs</strong></td>
+          <td>Decoded from <code>poi</code> (airports, transit, hospitals, schools, parks, stadiums, museums, campgrounds, etc.).</td>
+          <td>Yes (plus <code>building</code> already decoded).</td>
+          <td>Minor rural NSD structures (cemeteries, fire stations, ranger stations, mines/towers) — mostly present in OSM, selectable via USGS-style icon/filter theme.</td>
+        </tr>
+        <tr>
+          <td><strong>Elevation Contours &amp; Index Labels</strong></td>
+          <td><strong>Not implemented.</strong></td>
+          <td><strong>No</strong> (OpenFreeMap has no contour layer).</td>
+          <td><strong>Largest functional gap.</strong> Essential to the "Topo" in Imagery Topo. See <a href="#sec-contours">Section 5</a>.</td>
+        </tr>
+        <tr>
+          <td><strong>PLSS Township / Range / Section Grid</strong></td>
+          <td><strong>Not implemented.</strong></td>
+          <td><strong>No</strong> (US cadastral grid not in OSM/OpenMapTiles).</td>
+          <td>Optional US-only overlay (was not in <code>USGSImageryTopo</code> raster service itself, but present on US Topo quads).</td>
+        </tr>
+        <tr>
+          <td><strong>USGS Cartographic Symbology on Imagery</strong></td>
+          <td>Current vector style targets general map readability.</td>
+          <td>N/A (client style)</td>
+          <td>USGS Imagery Topo's signature legibility on dark/cluttered aerial photos comes from high-contrast halos, crisp warm-brown contours, cyan-blue italic hydro labels, muted road casings, and green protected-area outlines.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-contours">5. Contours: Three-Way Comparison</h2>
+
+  <p>
+    Contours are the defining missing layer. We evaluated three architectures against primary measurements taken on 2026-12-06:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Criterion</th>
+          <th>Option A: Client-Side Contours from Already-Streamed DEMs (Mapterhorn / AWS Terrarium) <span class="tag tag-proposal">Recommended</span></th>
+          <th>Option B: Live USGS <code>carto/contours</code> MapServer</th>
+          <th>Option C: Prebuilt Third-Party Contour Vector Tiles</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Network &amp; Latency</strong></td>
+          <td><span class="tag tag-measured">Measured fact</span> <strong>0 extra network requests.</strong> Reuses decoded <code>Float32Array</code> height grids already fetched by <a href="https://github.com/foss-earth/engine/blob/main/src/terrain/terrainGrid.ts"><code>terrainGrid.ts</code></a> (Mapterhorn 512×512 WebP 157 KB / AWS Terrarium 256×256 PNG 121 KB).<br><span class="tag tag-inference">Inference</span> Marching squares on a 65×65 or 129×129 resampled tile grid takes ~1–4 ms per tile off the main thread in a Web Worker (or &lt;1 ms in Rust WASM).</td>
+          <td><span class="tag tag-measured">Measured fact</span> Dynamic <code>/export</code> <strong>timed out &gt;25.1 s</strong>; Layer 25 GeoJSON <strong>timed out &gt;20.1 s</strong>; Layer 25 PBF took <strong>8,811 ms</strong> (131 KB); Layer 11 GeoJSON took <strong>1,934 ms</strong> and returned <strong>3.75 MB</strong> for 11 unclipped lines.</td>
+          <td><span class="tag tag-measured">Measured fact</span>
+            <ul>
+              <li><strong>MapTiler <code>contours</code> / <code>contours-v2</code></strong>: HTTP <strong>403 Forbidden</strong> without key (109–132 ms, <code>CORS: *</code>).</li>
+              <li><strong>VersaTiles</strong>: TileJSON (725 ms, <code>CORS: *</code>) uses Shortbread schema; no land contour vector tiles (bathymetry alpha + Terrarium DEM beta only).</li>
+              <li><strong>OpenTopoMap</strong>: 755 ms, 40.9 KB opaque PNG (cannot overlay on imagery).</li>
+              <li><strong>Thunderforest Outdoors</strong>: 804 ms, 64.3 KB watermarked opaque PNG without key.</li>
+            </ul>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>Coverage</strong></td>
+          <td><span class="tag tag-measured">Measured fact</span> <strong>Global</strong> (3DEP-derived high-res DEM inside the US via Mapterhorn/Terrarium, plus Copernicus/FabDEM/ALOS/SRTM worldwide).</td>
+          <td><span class="tag tag-measured">Measured fact</span> US &amp; Territories only.</td>
+          <td>Global (MapTiler / Protomaps DIY), US-only if self-baked from 3DEP.</td>
+        </tr>
+        <tr>
+          <td><strong>License, Keys &amp; Cost</strong></td>
+          <td><span class="tag tag-measured">Measured fact</span> <strong>Zero API keys, $0 hosting cost, open/permissive DEM licenses</strong> (same as active terrain source).</td>
+          <td><span class="tag tag-measured">Measured fact</span> U.S. Public Domain, $0, no key — but uncached dynamic server.</td>
+          <td><span class="tag tag-measured">Measured fact</span> MapTiler Free is non-commercial with mandatory logo; Flex starts at $30/mo; On-Prem $2,500/yr. Self-hosting global PMTiles contours requires tens of GB of object storage + CDN egress.</td>
+        </tr>
+        <tr>
+          <td><strong>3D Terrain Registration &amp; Seam Quality</strong></td>
+          <td><span class="tag tag-inference">Inference</span> <strong>Exact mathematical match</strong> to the rendered 3D terrain mesh! Contours never float above or sink below ridges because they are extracted from the identical height grid (with 1-pixel neighbor/overzoom padding to prevent tile-edge cracks). No USGS 7.5' quadrangle boundary mismatches.</td>
+          <td><span class="tag tag-measured">Measured fact</span> Sampled layer 11 contours are derived from 2009 30 m NED (<code>NEDDATE: 20091001</code>) and split by <code>CELL_ID</code> quad — <span class="tag tag-inference">Inference</span> guaranteed vertical mismatch vs. 3DEP/Mapterhorn terrain mesh and visible quad seams.</td>
+          <td><span class="tag tag-inference">Inference</span> Prebuilt contour tiles derived from a different DEM (e.g., SRTM vs. Mapterhorn 3DEP) drift vertically/horizontally from FOSS Earth's 3D terrain mesh.</td>
+        </tr>
+        <tr>
+          <td><strong>Units &amp; Zoom Intervals</strong></td>
+          <td><span class="tag tag-inference">Inference</span> User-selectable <strong>feet</strong> (USGS-style 20 / 40 / 50 / 100 / 200 / 500 ft with every 5th line an index contour) or <strong>meters</strong> (10 / 20 / 50 / 100 / 200 m), adapting cleanly to zoom level and terrain steepness.</td>
+          <td>Fixed USGS feet bands (100 m small-scale, 100 ft, 50 ft, quad-variable large-scale).</td>
+          <td>Fixed at bake time (usually meters only; feet requires a second tile set).</td>
+        </tr>
+        <tr>
+          <td><strong>Trade-offs / Risks</strong></td>
+          <td><span class="tag tag-inference">Inference</span> Needs modest smoothing (Gaussian or bilateral pre-filter on DEM grid before marching squares) to avoid stair-stepping on 8-bit/quantized DEM regions, and careful tile-border stitching (reusing the 1 px border pixel already present in Terrarium/DEM stitching or sampling overlapping cells).</td>
+          <td>Unusable for interactive browsing due to multi-second latency and timeouts.</td>
+          <td>Adds key/billing dependency (MapTiler) or large CDN storage cost (self-hosted global PMTiles) for worse 3D terrain registration.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-static-hosting">6. Static Hosting of Public-Domain USGS Extracts</h2>
+
+  <p>
+    <span class="tag tag-measured">Measured fact</span> FOSS Earth already operates a proven zero-server static geospatial data pattern in
+    <a href="https://github.com/foss-earth/gazetteer"><code>foss-earth/gazetteer</code></a> → <code>foss-earth.github.io/gazetteer-data</code>:
+    a reproducible build pipeline ingests public-domain source files and publishes versioned static tiles (<code>v1/manifest.json</code>, <code>v1/airports.idx</code>, <code>v1/tiles/{z}/{x}/{y}.bin</code> with folded parent cells capped under 128 KiB) on GitHub Pages with <code>CORS: *</code> and zero runtime database cost.
+  </p>
+
+  <p>
+    We evaluated which public-domain USGS datasets justify a static GitHub Pages tile pack to close the US-specific gaps that OpenFreeMap (OSM) does not cover:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Dataset</th>
+          <th>Primary Public-Domain Source <span class="tag tag-measured">Measured fact</span></th>
+          <th>Raw Size &amp; Refresh Cadence</th>
+          <th>Estimated Packed Tile Size <span class="tag tag-inference">Inference</span></th>
+          <th>Value Over OpenFreeMap (OSM)</th>
+          <th>Recommendation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>USGS GNIS Domestic Names</strong> (physical landforms + hydro names)</td>
+          <td><code>https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_National_Text.zip</code> (U.S. Public Domain)</td>
+          <td>~43.9 MB zip (~147 MB pipe-delimited text, &gt;1M active features, refreshed bimonthly). Legacy <code>NationalFile.zip</code> is 81.7 MB (&gt;2M features incl. archived cultural classes).</td>
+          <td>~8–15 MB total when filtered to physical landforms (<code>Summit</code>, <code>Ridge</code>, <code>Valley</code>, <code>Canyon</code>, <code>Gap</code>, <code>Spring</code>, <code>Falls</code>, <code>Glacier</code>, <code>Crater</code>, <code>Basin</code>, <code>Range</code>, <code>Bench</code>, <code>Cape</code>, <code>Island</code>) + hydro names (<code>Stream</code>, <code>Lake</code>, <code>Reservoir</code>, <code>Bay</code>) and packed into compact z6–z10 spatial tiles (similar to <code>gazetteer-data</code>) or a single PMTiles/MVT archive.</td>
+          <td><strong>High.</strong> Brings authentic USGS topo landform &amp; creek names across remote US mountains, deserts, and Alaska where OSM is sparse, with official USGS elevation feet/meters and feature class.</td>
+          <td><span class="tag tag-proposal">Phase 3 — Recommended</span> Fits effortlessly within GitHub Pages (1 GB soft repo limit) and reuses <code>gazetteer</code>'s exact release workflow.</td>
+        </tr>
+        <tr>
+          <td><strong>BLM PLSS Grid</strong> (Township / Range / Section)</td>
+          <td>BLM National PLSS CadNSDI FileGDB / bulk state downloads (or periodic extract from <code>gis.blm.gov</code>; U.S. Public Domain)</td>
+          <td>Multi-GB raw national geodatabase (all 30 public-land states, millions of section polygons).</td>
+          <td>Township/Range grid only (z8–z12): ~15–30 MB MVT/PMTiles.<br>Full Section grid (z11–z14): ~150–350 MB.</td>
+          <td><strong>Moderate / Niche.</strong> Not in retired <code>USGSImageryTopo</code> cache, but prized by backcountry/land-survey/aviation users.</td>
+          <td><span class="tag tag-inference">Phase 4 — Optional</span> Township grid fits GitHub Pages; full Section grid would exceed comfortable GitHub Pages repo budgets unless hosted on R2/object storage or kept Township-only.</td>
+        </tr>
+        <tr>
+          <td><strong>NHD High-Res Flowlines (1:24k)</strong></td>
+          <td>USGS National Hydrography Dataset / 3DHP bulk state downloads (U.S. Public Domain)</td>
+          <td>Tens of GB nationwide (millions of tiny intermittent washes/ditches).</td>
+          <td>Several GB even as simplified MVT tiles.</td>
+          <td><strong>Low–Moderate</strong> once OpenFreeMap <code>waterway</code> + <code>water</code> are decoded (OSM already imported much of NHD in the US).</td>
+          <td><span class="tag tag-warn">Do not self-host full NHD</span> Too large for GitHub Pages. Instead, decode OpenFreeMap <code>waterway</code>/<code>water</code> (global, free) and optionally allow toggling cached <code>USGSHydroCached</code> PNGs if strict 1:24k NHD fidelity is later requested.</td>
+        </tr>
+        <tr>
+          <td><strong>USGS Structures (NSD) &amp; Roads (NTD)</strong></td>
+          <td>USGS TNM staged downloads (U.S. Public Domain)</td>
+          <td>Multi-GB nationwide.</td>
+          <td>Hundreds of MB–multi-GB.</td>
+          <td><strong>Low.</strong> OSM (<code>transportation</code>, <code>poi</code>, <code>building</code>) is generally fresher and richer than NTD/TIGER and works globally.</td>
+          <td><span class="tag tag-warn">Do not duplicate</span> Use OpenFreeMap / OpenMapTiles.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-architecture">7. Fit to FOSS Earth A6 Architecture &amp; Compositing Question</h2>
+
+  <h3>7.1 Does Imagery Topo Need Raster Overlay Compositing, Vector Layers Only, or Both?</h3>
+
+  <div class="callout inference">
+    <strong>Recommendation: Single Raster Basemap + A6 Vector/Contour Overlay (No Dual-Raster Compositor Required) <span class="tag tag-inference">Inference</span></strong>
+    <p>
+      The engine currently renders one 2D raster basemap at a time (<code>USGSImageryOnly</code> or any chosen basemap) with the A6 vector overlay draped over the 3D terrain mesh. Keeping the recreation <strong>100% inside the single-basemap + A6 vector pipeline</strong> beats dual-raster compositing on every axis:
+    </p>
+    <ul class="compact">
+      <li><strong>Sharpness in 3D, Panini, and VR:</strong> Screen-space labels in <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/screenSymbolRenderer.ts"><code>screenSymbolRenderer.ts</code></a> stay upright, razor-sharp, and decluttered at oblique flight angles and close zooms (beyond USGS's z16 raster cutoff), whereas baked raster overlays blur, tilt upside-down when flying southbound, and double-compress over JPEG imagery.</li>
+      <li><strong>Basemap independence &amp; global coverage:</strong> Users get the "Imagery Topo" experience not only over <code>USGSImageryOnly</code> (CONUS NAIP 2017–2021), but equally over Esri World Imagery, any future Sentinel/NAIP source, and outside the United States.</li>
+      <li><strong>Zero extra raster tile fetches or shader atlas doubling:</strong> Adding a second raster overlay (such as <code>USGSHydroCached</code> RGBA PNGs, 403 ms, 2.0 KB/tile) would double basemap texture uploads, tile-cache memory, and fragment-shader sampling for a US-only hydro layer that OpenFreeMap's already-downloaded <code>waterway</code> + <code>water</code> PBF layers cover globally.</li>
+      <li><strong>When dual-raster compositing would ever make sense:</strong> Only if a user explicitly wants strict 1:24,000 NHD ephemeral washes rendered directly from USGS's cached <code>USGSHydroCached</code> transparent RGBA PNG tiles (<code>png_color_type=6</code>, verified on 2026-12-06). Even then, it should remain an optional future enhancement — not a prerequisite for recreating Imagery Topo.</li>
+    </ul>
+  </div>
+
+  <h3>7.2 Concrete Extension Plan Inside Existing A6 Modules (No Second Pipeline)</h3>
+  <p>
+    <span class="tag tag-inference">Inference</span> Every piece of the recreation plugs directly into the existing modules in <code>foss-earth/engine</code>, extending rather than duplicating the pipeline:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Existing Module in <code>foss-earth/engine</code></th>
+          <th>Current Role <span class="tag tag-measured">Measured fact</span></th>
+          <th>Proposed Extension for Imagery Topo <span class="tag tag-inference">Inference</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/vector/openMapTiles.ts"><code>src/vector/openMapTiles.ts</code></a></td>
+          <td>Decodes 9 OpenMapTiles layers (<code>place</code>, <code>boundary</code>, <code>transportation</code>, <code>transportation_name</code>, <code>building</code>, <code>poi</code>, <code>aerodrome_label</code>, <code>mountain_peak</code>, <code>water_name</code>).</td>
+          <td>Add decoders for 4 already-downloaded layers: <code>waterway</code> (streams/rivers/canals + inline labels), <code>water</code> (lake/reservoir/intermittent polygons &amp; outlines), <code>park</code> (national parks/forests/wilderness boundaries &amp; labels), and optionally <code>aeroway</code> (runway ribbons). Preserve railroad/trail subclasses in <code>transportation</code>.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/vector/flags.ts"><code>src/vector/flags.ts</code></a> &amp; <a href="https://github.com/foss-earth/engine/blob/main/src/settings/catalogue/vector.ts"><code>src/settings/catalogue/vector.ts</code></a></td>
+          <td>Defines vector overlay bitmask flags (<code>roads</code>, <code>borders</code>, <code>buildings</code>, <code>labels</code>, <code>pois</code>) and settings catalogue entries.</td>
+          <td>Add granular flags/toggles for <code>contours</code>, <code>hydrography</code>, <code>parks</code>, and <code>landforms</code> (GNIS), plus a <code>vector.style</code> option (<code>default</code> / <code>topo-imagery</code>) and contour unit selection (<code>feet</code> / <code>meters</code>). Expose a one-click <strong>Imagery Topo</strong> map preset that sets basemap = <code>usgs-imagery</code> (or keeps active imagery) + turns on the topo vector bundle.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/terrain/terrainGrid.ts"><code>src/terrain/terrainGrid.ts</code></a> + new <code>src/vector/contours.ts</code></td>
+          <td>Decodes Mapterhorn / AWS Terrarium elevation tiles into <code>Float32Array</code> height grids for terrain mesh generation.</td>
+          <td>Run marching-squares isoline extraction on cached DEM grids inside the worker pool (reusing the same elevation bytes — zero extra downloads). Output standard <code>DecodedVectorTile</code> polylines (<code>kind: "contour-index" | "contour-intermediate"</code>) and inline elevation labels fed straight into <code>vectorOverlay.ts</code> and <code>screenSymbolRenderer.ts</code>. Optional Rust WASM twin follows <a href="../webassembly-cores.md">WebAssembly cores</a> rules if JS worker profiling warrants it.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkers.ts"><code>src/browser/vectorDecodeWorkers.ts</code></a> &amp; <a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkerKernel.ts"><code>vectorDecodeWorkerKernel.ts</code></a></td>
+          <td>Pool of Web Workers decoding MVT PBF tiles into transferable geometry &amp; label buffers.</td>
+          <td>Extend worker message protocol (<a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkerProtocol.ts"><code>vectorDecodeWorkerProtocol.ts</code></a>) to handle (a) contour generation from a transferred DEM <code>Float32Array</code> slice and (b) decoding optional static GNIS tile packs from <code>gazetteer-data</code>.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/vector/style.ts"><code>src/vector/style.ts</code></a>, <a href="https://github.com/foss-earth/engine/blob/main/src/vector/geometry.ts"><code>geometry.ts</code></a>, <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/vectorOverlay.ts"><code>src/babylon/vector/vectorOverlay.ts</code></a></td>
+          <td>Builds ground-draped ribbon meshes &amp; extruded buildings per tile and renders them on the terrain mesh.</td>
+          <td>Add a <code>topo-imagery</code> palette tuned for dark aerial photography: warm ochre/sienna index &amp; intermediate contour ribbons, crisp cyan-blue hydro lines, green dashed/cased park &amp; forest boundaries, high-contrast road casings, and dashed trails/railroads.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/screenSymbolRenderer.ts"><code>src/babylon/vector/screenSymbolRenderer.ts</code></a> &amp; <a href="https://github.com/foss-earth/engine/blob/main/src/vector/declutter.ts"><code>src/vector/declutter.ts</code></a></td>
+          <td>Batched dual GLSL + WGSL screen-space label/shield/icon renderer with collision decluttering.</td>
+          <td>Add contour elevation numeric labels (placed along smooth segments of index contours), italic cyan-blue hydro labels, subtle landform labels from GNIS (with elevation in ft/m), and priority ranking so decluttering keeps peaks/cities/highways readable above minor contour numbers.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-recommendation">8. Recommendation &amp; Phased Delivery Plan</h2>
+
+  <p>
+    <span class="tag tag-inference">Inference</span> Deliver the recreation in four incremental, independently shippable phases so users get most of the Imagery Topo experience quickly without blocking on static gazetteer builds:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Phase</th>
+          <th>Scope</th>
+          <th>User-Visible Result</th>
+          <th>New Network / Hosting Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Phase 1</strong><br>Hydro, Parks &amp; Topo Style on Existing MVT</td>
+          <td>Decode OpenFreeMap <code>waterway</code>, <code>water</code>, <code>park</code>, and rail/trail subclasses in <code>openMapTiles.ts</code>; add <code>topo-imagery</code> dark-imagery symbology (halos, blue italic hydro labels, green park boundaries, dashed trails/rails) and an <strong>Imagery Topo</strong> preset pairing <code>usgs-imagery</code> + vector overlays.</td>
+          <td>Immediate Imagery + Topo cultural/hydro/park map globally, using only tiles FOSS Earth already downloads.</td>
+          <td><strong>$0</strong> · 0 extra tile requests.</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2</strong><br>Client-Side DEM Contours</td>
+          <td>Add marching-squares contour extractor in <code>src/vector/contours.ts</code> running in the existing decode worker over Mapterhorn / AWS Terrarium elevation grids; render index + intermediate contour ribbons in <code>vectorOverlay.ts</code> and index elevation labels in <code>screenSymbolRenderer.ts</code>; support feet (USGS-style) and meters.</td>
+          <td>True topographic contour lines &amp; elevation labels globally, mathematically locked to the 3D terrain mesh with zero quad seams.</td>
+          <td><strong>$0</strong> · 0 extra tile requests (reuses active terrain DEM).</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 3</strong><br>Public-Domain USGS GNIS Landforms Pack</td>
+          <td>Add a GNIS builder in <a href="https://github.com/foss-earth/gazetteer"><code>foss-earth/gazetteer</code></a> ingesting <code>DomesticNames_National_Text.zip</code> (U.S. PD) → compact static tiles in <code>gazetteer-data</code> on GitHub Pages (~8–15 MB); merge with <code>place</code>/<code>mountain_peak</code>/<code>water_name</code> in <code>declutter.ts</code> with deduplication against OSM labels.</td>
+          <td>Full USGS backcountry place-name fidelity across the US (ridges, canyons, gulches, gaps, springs, minor peaks &amp; creeks).</td>
+          <td><strong>$0</strong> · GitHub Pages static tiles (~8–15 MB total).</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 4 (Optional)</strong><br>PLSS Township Grid &amp; Optional NHD Check</td>
+          <td>Evaluate demand for (a) a static BLM PLSS Township/Range tile pack (~15–30 MB on GitHub Pages) and/or (b) an opt-in raster overlay slot for <code>USGSHydroCached</code> if users require 1:24k NHD ephemeral washes beyond OSM waterways.</td>
+          <td>Backcountry/land-survey PLSS grid and optional strict NHD fidelity.</td>
+          <td><strong>$0</strong> (GitHub Pages for Township grid; USGS cached PNGs if opt-in hydro raster added).</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-questions">9. Approved Decisions, UX Redesign &amp; Implementation Summary</h2>
+
+  <div class="callout measured">
+    <strong>Shipped 2026-12-06 — Implemented Across <code>foss-earth/engine</code>, <code>foss-earth/gazetteer</code>, <code>foss-earth/app</code>, and <code>0sfs/fly</code></strong>
+    <p>All design questions were resolved, followed by a 3-tab UX/performance redesign, expansion to free keyless basemap/vector/overlay providers, and full world-space raster overlay + hillshade projection onto Google Photorealistic 3D Tiles.</p>
+  </div>
+
+  <ol class="compact">
+    <li><strong>3-Tab Map Architecture (<code>Basemap</code> / <code>Layers</code> / <code>Ocean</code>):</strong> Separated map controls into three focused tabs instead of stuffing overlays, ocean controls, or composite presets into Basemap:
+      <ul>
+        <li><strong>Basemap</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/map/mapSourcePanel.ts"><code>mapSourcePanel.ts</code></a>): clean single-choice basemap picker (Google 3D Tiles + 34 raster basemaps, 32 free keyless across imagery, cartographic, relief, and a collapsible regional government group including <code>usgs-topo</code> and <code>usgs-hydro</code>). <code>DEFAULT_RASTER_BASE_MAP_ID</code> is <code>usgs-imagery</code>; <code>RETIRED_RASTER_BASE_MAP_IDS</code> maps legacy <code>usgs-imagery-topo</code> and <code>imagery-topo</code> links to <code>usgs-imagery</code>.</li>
+        <li><strong>Layers</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/map/layersPanel.ts"><code>layersPanel.ts</code></a>): provider-tree UI with per-provider master checkboxes, collapsible categories, and granular leaf toggles (separating city/place, road, water, peak/park, airport, and contour labels), quick presets (<code>Imagery Topo</code>, <code>Outdoor</code>, <code>Aviation</code>, <code>Nautical</code>, <code>Off</code>), 3 OpenMapTiles/Shortbread vector hosts (<code>openfreemap</code>, <code>versatiles</code>, <code>osmus</code>), client DEM contours + hillshade, and 16 free keyless transparent/chart raster overlays across 6 provider groups (<a href="https://github.com/foss-earth/engine/blob/main/src/map/rasterOverlays.ts"><code>rasterOverlays.ts</code></a>: Waymarked Trails, OpenRailwayMap, OpenSeaMap, OpenSnowMap, FAA Aeronautical Charts, NOAA NEXRAD &amp; EOX).</li>
+        <li><strong>Ocean</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/map/oceanPanel.ts"><code>oceanPanel.ts</code></a>): dedicated procedural ocean surface, coastal buffer, water clarity, and bathymetry controls.</li>
+      </ul>
+    </li>
+    <li><strong>Retired Map Source Detection:</strong> Runtime sentinel &amp; failure classifier (<a href="https://github.com/foss-earth/engine/blob/main/src/map/sourceRetirement.ts"><code>sourceRetirement.ts</code></a>) and accessible non-blocking retirement dialog (<a href="https://github.com/foss-earth/engine/blob/main/src/map/retiredSourceDialog.ts"><code>retiredSourceDialog.ts</code></a>) wired across <code>engine</code>, <code>app</code>, and <code>0sfs/fly</code>.</li>
+    <li><strong>Client-Side DEM Contours (Metric Default):</strong> Marching-squares contour extraction in <a href="https://github.com/foss-earth/engine/blob/main/src/vector/contours.ts"><code>contours.ts</code></a> defaults to metric (<code>10 / 20 / 50 / 100 / 200 m</code>, every 5th line an index contour), with imperial feet selectable via <code>map.vector.contourUnits</code>. Uses lighter <code>17×17</code> / <code>21×21</code> sampling grids with a <code>300 ms</code> camera-settle debounce and isolated per-layer vector mesh buckets in <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/vectorOverlay.ts"><code>vectorOverlay.ts</code></a> so toggling one layer never rebuilds others.</li>
+    <li><strong>VersaTiles Shortbread 1.1 &amp; Relative TileJSON:</strong> Added pure-ES2022 relative URL resolution in <a href="https://github.com/foss-earth/engine/blob/main/src/vector/tilejson.ts"><code>tilejson.ts</code></a> (VersaTiles returns path-relative <code>/tiles/osm-vector/{z}/{x}/{y}</code>) and Shortbread 1.1 layer/attribute mapping in <a href="https://github.com/foss-earth/engine/blob/main/src/vector/mvt.ts"><code>mvt.ts</code></a>, <a href="https://github.com/foss-earth/engine/blob/main/src/vector/openMapTiles.ts"><code>openMapTiles.ts</code></a>, and <a href="https://github.com/foss-earth/engine/blob/main/src/vector/style.ts"><code>style.ts</code></a>.</li>
+    <li><strong>GNIS &amp; PLSS Static Tile Codecs:</strong> Added binary codecs (<code>FEGN</code> v1 &amp; <code>FEPL</code> v1), quadtree packers, and CLI scripts (<code>pack:gnis</code>, <code>pack:plss</code>) in <a href="https://github.com/foss-earth/gazetteer"><code>foss-earth/gazetteer</code></a>, paired with manifest-gated zero-404 clients in <a href="https://github.com/foss-earth/engine/blob/main/src/vector/staticTopoClient.ts"><code>staticTopoClient.ts</code></a>. Unpacked/unavailable US-only static layers stay cleanly separated and are not shown as empty toggles in the default Layers tree.</li>
+    <li><strong>Dual-Mode Raster Overlays &amp; Hillshade (2D Basemaps + Google Photorealistic 3D Tiles):</strong>
+      <ul>
+        <li><strong>2D raster terrain tiles</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/babylon/imagery/hydroOverlayPlugin.ts"><code>hydroOverlayPlugin.ts</code></a>): dual GLSL/WGSL plugin (priority <code>260</code>) with <code>#if !defined(UV1) &amp;&amp; !defined(IMAGERY_ATLAS)</code> guards so <code>uv</code> never collides with <code>ImageryAtlasMaterialPlugin</code>, plus <code>getAttributes()</code> binding for non-atlas ocean meshes. Backed by a visibility-pinned LRU texture cache (<code>maxImageEntries: 256</code>, <code>maxCompositeEntries: 128</code>, <code>maxConcurrentFetches: 12</code>, <code>maxUploadsPerFrame: 8</code>) that never evicts textures bound to visible tiles.</li>
+        <li><strong>Google Photorealistic 3D Tiles</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/babylon/imagery/worldRasterOverlayPlugin.ts"><code>worldRasterOverlayPlugin.ts</code></a>): scene-level dual GLSL/WGSL plugin (priority <code>260</code>, attached unconditionally in fixed plugin order <code>250 OceanSurface &lt; 260 WorldRasterOverlay &lt; 275 TerrainHillshade &lt; 300 TerrainLight &lt; 400 TerrainRegionHighlight</code>) projecting a 6×6 sliding Web Mercator <code>DynamicTexture</code> (<code>invertY = false</code>) onto <code>PBRBaseMaterial</code> linear <code>surfaceAlbedo</code> from ECEF <code>vPositionW</code> (using WGSL <code>textureSampleLevel(..., 0.0)</code> inside non-uniform branches for WebGPU pipeline validity).</li>
+        <li><strong>Terrain Hillshade</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/babylon/imagery/terrainHillshadePlugin.ts"><code>terrainHillshadePlugin.ts</code></a>): opt-in NW-315° screen-space-derivative shading (<code>map.terrain.hillshade</code>, priority <code>275</code>) supporting both <code>StandardMaterial</code> (<code>baseColor</code>) and <code>PBRBaseMaterial</code> (<code>surfaceAlbedo</code>).</li>
+      </ul>
+    </li>
+  </ol>
+
+  <!-- ====================================================================== -->
+  <h2 id="sec-followups">10. Cross-Repository Follow-ups (Tracked, Not Edited Here)</h2>
+
+  <p>
+    <span class="tag tag-measured">Measured fact</span> Inspection of sibling repositories on 2026-12-06 identified remaining references to the retired <code>usgs-imagery-topo</code> service in <code>0sfs/0sfs.github.io</code> (intentionally not edited in this task):
+  </p>
+  <ul class="compact">
+    <li><a href="https://github.com/0sfs/0sfs.github.io/blob/main/index.html#L80-L97"><code>0sfs.github.io/index.html</code></a> (lines 80–97): still references "USGS Imagery Topo" and media <code>media/f35-westbound-umn-usgs.*</code>.</li>
+    <li><a href="https://github.com/0sfs/0sfs.github.io/blob/main/scripts/check-landing-page.mjs#L192-L236"><code>0sfs.github.io/scripts/check-landing-page.mjs</code></a> (lines 192–236): landing page checks referencing <code>usgs-imagery-topo</code>.</li>
+    <li><a href="https://github.com/0sfs/0sfs.github.io/blob/main/scripts/capture-hero.mjs#L41-L43"><code>0sfs.github.io/scripts/capture-hero.mjs</code></a> (lines 41–43): hero capture script referencing <code>usgs-imagery-topo</code>.</li>
+  </ul>
+  <p class="small">
+    Follow-up: update those links/copy to <code>usgs-imagery</code> now, or wait and point them to the recreated Imagery Topo preset once Phase 1–2 ships.
+  </p>
+
+  <footer>
+    Prepared 2026-12-06. Related proposals: <a href="openfreemap-vector-layers.html">Provider-Agnostic Vector Overlay (OpenFreeMap &amp; OpenMapTiles)</a> ·
+    <a href="geographic-place-labels.html">Geographic Catalogue, Place Labels &amp; Borders (A6)</a> ·
+    <a href="../documentation-layout.html">Documentation layout</a>.
+  </footer>
+</body>
+</html>
