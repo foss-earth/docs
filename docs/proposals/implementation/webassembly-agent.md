@@ -632,7 +632,7 @@ uses the fastest build whose trajectory is identical.
 Plan: [step 3](../webassembly.md#3-isolation-from-the-service-worker). File by
 file:
 
-1. **`ui/vite/appFilesWorker.js`**, the worker's source. `appFiles()` writes it
+1. **`3d-ui/vite/appFilesWorker.js`**, the worker's source. `appFiles()` writes it
    into each build as `foss-earth-sw.js`, ending in `install(self, manifest)`.
    - **Policy.** Read it from the worker's own address:
      `new URL(self.location.href).searchParams`, with `keep` and `isolate`.
@@ -655,9 +655,9 @@ file:
    - **The cache.** With `keep=0`, the worker isolates without writing to its
      cache.
    - Keep honouring the `foss-earth-forget` message, for pages already open.
-2. **`ui/src/browser/isolation.ts`**, new. TypeScript without imports, inlined
+2. **`3d-ui/src/browser/isolation.ts`**, new. TypeScript without imports, inlined
    into the page the way `browserRecovery()` inlines `browserData.ts` (in
-   `ui/vite/index.mjs`, at about line 83).
+   `3d-ui/vite/index.mjs`, at about line 83).
    - **It skips an isolation upgrade when:**
      - the page is `crossOriginIsolated` already;
      - `navigator.serviceWorker` is missing;
@@ -687,7 +687,7 @@ file:
      keeping is also off), await the new controller and reload at most once.
      Test turning off after an enforcing worker already controlled the page,
      not just a fresh profile with the setting off.
-3. **`ui/vite/index.mjs`:** a new `isolation({ appId, mode })` plugin, where
+3. **`3d-ui/vite/index.mjs`:** a new `isolation({ appId, mode })` plugin, where
    `mode` is `"report-only"` or `"enforce"`.
    - It sets the headers in `server.headers` and `preview.headers`, so that
      those servers can test the isolated tier. A setting cannot remove headers
@@ -700,7 +700,7 @@ file:
      isolation script comes first in `<head>`.
    - It passes `isolation` into the worker's manifest through
      `appFiles({ isolation })` (the manifest is built at about line 56).
-4. **`ui/src/browser/keptFiles.ts`:**
+4. **`3d-ui/src/browser/keptFiles.ts`:**
    - register when keeping or isolation is on, and unregister when both are
      off;
    - compare workers by path, `new URL(scriptURL).pathname`, wherever it
@@ -717,9 +717,9 @@ file:
 7. **The entry points wait while isolation is pending:** `app/src/main.tsx`,
    `0sfs/fly/src/main.tsx`, and the tour's `src/selector.js` and
    `src/tour/mountTour.ts`.
-8. **`ui/src/browser/browserData.ts`:** browser recovery and the session trail
+8. **`3d-ui/src/browser/browserData.ts`:** browser recovery and the session trail
    don't count the isolation reload as a failed or stalled start.
-9. **`ui/src/browser/browserDetails.ts`:** the report gets
+9. **`3d-ui/src/browser/browserDetails.ts`:** the report gets
    `crossOriginIsolated`, the isolation state and reason, and, after W4, the
    tier. In report-only, a `ReportingObserver` collects COEP reports, and the
    report lists them. Record unsupported reporting explicitly; an empty report

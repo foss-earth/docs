@@ -107,7 +107,7 @@ launcher reaches lowest, so moving a tab to the other side keeps the split.
 
 An image tab, or a 360 photograph's, takes the world's place under the windows,
 so its tab says so before its label: a picture for an image, a sphere for a 360
-photograph (`icon` on the tab's definition; `@foss-earth/ui`'s README has the
+photograph (`icon` on the tab's definition; `@g-ai/3d-ui`'s README has the
 details). The label is the image's title alone.
 
 Interface → **Windows and the world** is a two-way switch, overlay or split.
@@ -124,8 +124,8 @@ including while history is open, so repeated visits do not accumulate ready noti
 
 The workspace is remembered per device. After a reload each window holds the
 tabs it held, shows the one it showed, and keeps its width and whether it was
-minimized (`ui/src/browser/workspace.ts` and
-`ui/src/windowing/core/workspacePersistence.ts`); the sections open inside each tab
+minimized (`3d-ui/src/browser/workspace.ts` and
+`3d-ui/src/windowing/core/workspacePersistence.ts`); the sections open inside each tab
 are remembered the same way (`panelSectionsOpen.ts`). What is saved is the
 layout a wide window on the globe would show: tabs folded onto either side are
 saved on their own sides, and inside a panorama the map's tabs are saved where
@@ -451,7 +451,7 @@ These cases were settled during the compact-controls cleanup (18 October 2026):
 - **Editor and debug panels** (pose and link editors, Fly Debug, Renderer →
   Debug) follow the same rules as user panels.
 - React hosts use `ChoiceTrack`, `IconButton` and `HelpTip` from
-  `@foss-earth/ui/react` (also re-exported by `foss-earth/shell`). These draw
+  `@g-ai/3d-ui/react` (also re-exported by `foss-earth/shell`). These draw
   the same track, icon action and **?** as `createChoiceGroup`,
   `createIconButton` and `createHelpTooltip`. Do not draw a lookalike.
 - **Exempt:**
@@ -471,7 +471,7 @@ To check a change in the browser:
 - Drag each always-shown track across its whole range with real pointer
   input. At each step, record the handle's width and the track's position.
   Neither may change.
-- The brand palette (`ui/assets/theme.css`, `[data-ui-theme]`) loads after
+- The brand palette (`3d-ui/assets/theme.css`, `[data-ui-theme]`) loads after
   `ui.css`. A rule in `ui.css` that a palette also colors, such as a checked
   switch, needs a matching rule in `theme.css` that is at least as specific.
   Otherwise the palette's rule wins in one theme.
@@ -583,8 +583,8 @@ bug report's title and description, which may take its line.
 
 The user set this design on 19 October 2026. The shared factory draws it for
 FOSS Earth, 0SFS fly and the UMN tour: `controls.ts`, `track.ts` and
-`trackPopover.ts` in `ui/src/shell/settings`, and `numberFaces` and
-`parseShownNumber` in `ui/src/settings/values.ts`.
+`trackPopover.ts` in `3d-ui/src/shell/settings`, and `numberFaces` and
+`parseShownNumber` in `3d-ui/src/settings/values.ts`.
 
 - **? is the last item of the whole control**, after the track. The words
   after the value, its reading, its status and **?** wrap as one unit
@@ -670,7 +670,7 @@ FOSS Earth, 0SFS fly and the UMN tour: `controls.ts`, `track.ts` and
   - Reset, import and export, provenance, and setting IDs.
   - Pointer and trackpad routing between the panel and the globe, and touch.
 - **Tests:**
-  - `ui/src/shell/settings/sliders.test.ts` and `parameterSection.test.ts` pin:
+  - `3d-ui/src/shell/settings/sliders.test.ts` and `parameterSection.test.ts` pin:
     - **?** last, after the track.
     - The line that keeps a shown track and its unit together.
     - The popover's states: open, pinned and closed.

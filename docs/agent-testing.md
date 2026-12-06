@@ -220,3 +220,9 @@ npm run check:headset -- --url=https://localhost:8660/tour/<page>/ --scene=page 
   or the device's frame rate. Those need the headset: list them for the
   person to check by hand.
 - The controllers do not fly an aircraft yet.
+
+## Running instance
+
+An agent that needs the live app uses the dev server already running at `https://localhost:3600/app/`. Do not start a second one. If nothing is listening, `npm run llm-dev` in the app directory starts one and leaves it up.
+
+`npm run agent:inspect` reads that process: connected tabs, settings, the camera, logs, and guarded changes. The contract is [the dev agent bridge](proposals/implementation/agent-bridge.md). Screenshots and setting changes need `--allow-actions`. The command talks to `127.0.0.1` and trusts the dev certificate under `node_modules/.cache/foss-earth-dev-https/`. It does not print API keys.

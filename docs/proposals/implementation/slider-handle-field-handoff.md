@@ -21,14 +21,14 @@ Read first:
    Sliders, and One home for every control. These are the user's rules.
 3. ~/gh/foss-earth/docs/docs/development.md, "Committing beside someone else's
    work in progress", before staging anything.
-4. ui/src/shell/settings/controls.ts (createHeader, placeSlider,
+4. 3d-ui/src/shell/settings/controls.ts (createHeader, placeSlider,
    createValueTrack, createRangeTrack, fitNumberField and the wrapper that
-   appends status and help), ui/src/shell/settings/track.ts (createTrack),
-   ui/src/shell/settings/parameterSection.ts, ui/src/styles/ui.css,
-   ui/assets/theme.css, and the help tooltip (createHelpTooltip) whose
+   appends status and help), 3d-ui/src/shell/settings/track.ts (createTrack),
+   3d-ui/src/shell/settings/parameterSection.ts, 3d-ui/src/styles/ui.css,
+   3d-ui/assets/theme.css, and the help tooltip (createHelpTooltip) whose
    portal, viewport fitting and one-open-at-a-time rules a track popover can
    share.
-5. ui/src/settings/types.ts (ParameterSpec: controlFirst, named, numberControl,
+5. 3d-ui/src/settings/types.ts (ParameterSpec: controlFirst, named, numberControl,
    track) and the catalogues that use tracks: renderer/src/settings/catalogue.ts
    and profiling.ts, and the engine, sky, scenes, app and fly catalogues.
 
@@ -71,7 +71,7 @@ Do:
 - Range tracks (two thumbs, for example Depth range's fixed range) and the Map
   detail tracks follow the same rules; check each kind createTrack draws.
 - Update the tests that pin ? as the last item of the phrase line
-  (ui/src/shell/settings/parameterSection.test.ts) and add regression tests:
+  (3d-ui/src/shell/settings/parameterSection.test.ts) and add regression tests:
   ? last after the track, popover open/pinned/closed, click versus drag on the
   handle, constant character count across a range, no layout shift on drag.
 - Keep docs/docs/ui-layout.md (Sliders and its cleanup tracking) current.

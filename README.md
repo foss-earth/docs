@@ -11,10 +11,11 @@ See the other repositories at https://github.com/foss-earth.
 ## Documents
 
 Pages are grouped below into Current guides, open Proposals, and an Archive of session briefs and records.
+Documentation is transitioning from `.md` to self-contained `.html` — author new pages in `.html` and rewrite any updated `.md` page in `.html` (see [Documentation layout](docs/documentation-layout.html)).
 
 Start here:
 
-- [Documentation layout](docs/documentation-layout.md): where a page belongs among Current guides, Proposals, and Archive records.
+- [Documentation layout](docs/documentation-layout.html): where a page belongs among Current guides, Proposals, and Archive records, and the `.html` authoring standard.
 - [Agent task index](docs/agent-start.md): concise navigation across all three organizations; inspect a repo with `node scripts/agent-context.mjs <path>`.
 - [Custom test links and feedback](docs/test-feedback.md): checklist, notes and selected diagnostics in one downloadable file.
 
@@ -45,6 +46,7 @@ Durable guides and rules.
 - Dated runs: [engine/docs/performance](https://github.com/foss-earth/engine/tree/main/docs/performance), one folder per day.
 - Benchmark reports: [research/benchmarks](https://github.com/foss-earth/research/tree/main/benchmarks).
 - [Incident reports](docs/incidents/README.md): failures, observed evidence, recovery actions and unresolved causes.
+- [Source review, 13 November 2026](docs/review-2026-11-13.md): renderer, headset session, UI, and docs checked against the current source.
 - [Follow-ups](docs/todo.md): work across the Earth repositories that isn't done yet, including WebAssembly builds.
 
 Proposals:
@@ -71,8 +73,9 @@ Design records. A page stays here until a Current guide describes the behavior. 
 - [Scenes photograph grid](docs/proposals/scenes-photograph-grid.md): one photograph grid, a mini 360 viewer, and the opening look for the Scenes tab
 - [Terrain view, proximity, and priority LOD](docs/proposals/terrain-view-proximity-priority-lod.md): view-direction detail separated from proximity detail; proximity and line-of-sight are implemented, and the weighted-priority architecture remains proposed
 - [Hybrid map rendering](docs/proposals/hybrid-map-rendering.md): a second raster basemap on the same terrain mesh, outside the first basemap's coverage; Google 3D Tiles stay a whole-map mode
-- [Procedural ocean](docs/proposals/procedural-ocean.md): sea tiles leave the imagery atlas and the fine mesh, and a lit water colour takes their place
-- [Geographic catalogue](docs/proposals/geographic-place-labels.md): runway thresholds are packed in `foss-earth/gazetteer` and served from `foss-earth/gazetteer-data`; the place-name index and the vector overlay are still open
+- [Procedural ocean](docs/proposals/procedural-ocean.md): sea tiles leave the imagery atlas and the fine mesh, and a lit water colour takes their place; implemented 5 December 2026 (`map.ocean`)
+- [Geographic catalogue, place labels &amp; borders (A6)](docs/proposals/geographic-place-labels.html): red-team architecture review and shipped 5 December 2026 implementation across `engine`, `app`, and `gazetteer` (static runway catalogue, provider-agnostic vector overlay, Country/State/County borders, worker MVT decode, batched dual GLSL+WGSL screen-space symbol renderer)
+- [Provider-agnostic vector overlay (OpenFreeMap &amp; OpenMapTiles)](docs/proposals/openfreemap-vector-layers.html): measured OpenFreeMap tile payloads, decoded layers (`place`, `boundary`, `transportation`, `transportation_name`, `poi`, `building`), worker decode pool, batched symbol renderer, controls, and verified metrics
 
 Archive:
 
@@ -100,6 +103,8 @@ Implementation briefs in [docs/proposals/implementation/](docs/proposals/impleme
 - [Compact controls handoff](docs/proposals/implementation/ui-compact-controls-handoff.md): fix compact-control violations across the UI, 18 October 2026
 - [Slider handle field handoff](docs/proposals/implementation/slider-handle-field-handoff.md): help last, tracks on demand, and a field for the handle, 19 October 2026
 - [Sky lens flare handoff](docs/proposals/implementation/sky-lens-flare-handoff.md): opt-in glare, starburst, and ghosts for the Sun, 25 October 2026
+- [Procedural ocean implementation plan](docs/proposals/implementation/procedural-ocean-implementation.md): procedural sea-level ocean surface behind `map.ocean`, implemented and verified 5 December 2026
+- [Dev agent bridge](docs/proposals/implementation/agent-bridge.md): inspect a running dev page over the Vite server, 5 December 2026
 
 Other records:
 

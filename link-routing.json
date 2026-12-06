@@ -139,10 +139,10 @@
       "originalTarget": "app-files.md#the-page-and-a-browsers-copy-of-it",
       "resolvedOriginalPath": "docs/app-files.md",
       "sourceRevision": "90e23b3ee96f53ec5900afc5991a21fffa58649d",
-      "owner": "foss-earth/ui",
+      "owner": "g-AI-org/3d-ui",
       "destinationPath": "docs/app-files.md",
       "status": "routed-public-component-navigation; publication availability pending",
-      "newTarget": "https://github.com/foss-earth/ui/blob/main/docs/app-files.md#cross-origin-isolation",
+      "newTarget": "https://github.com/g-AI-org/3d-ui/blob/main/docs/app-files.md#cross-origin-isolation",
       "priorPreparedTarget": "https://github.com/foss-earth/foss-earth.github.io/blob/90e23b3ee96f53ec5900afc5991a21fffa58649d/docs/app-files.md#the-page-and-a-browsers-copy-of-it"
     },
     {
@@ -168,7 +168,7 @@
       "originalTarget": "app-files.md#the-page-and-a-browsers-copy-of-it",
       "resolvedOriginalPath": "docs/app-files.md",
       "sourceRevision": "90e23b3ee96f53ec5900afc5991a21fffa58649d",
-      "owner": "foss-earth/ui",
+      "owner": "g-AI-org/3d-ui",
       "destinationPath": "docs/app-files.md",
       "status": "immutable compatibility reference; component transfer/publication pending",
       "newTarget": "https://github.com/foss-earth/foss-earth.github.io/blob/90e23b3ee96f53ec5900afc5991a21fffa58649d/docs/app-files.md#the-page-and-a-browsers-copy-of-it"
@@ -178,7 +178,7 @@
       "originalTarget": "diagnostics.md",
       "resolvedOriginalPath": "docs/diagnostics.md",
       "sourceRevision": "90e23b3ee96f53ec5900afc5991a21fffa58649d",
-      "owner": "foss-earth/ui",
+      "owner": "g-AI-org/3d-ui",
       "destinationPath": "docs/diagnostics.md",
       "status": "immutable compatibility reference; component transfer/publication pending",
       "newTarget": "https://github.com/foss-earth/foss-earth.github.io/blob/90e23b3ee96f53ec5900afc5991a21fffa58649d/docs/diagnostics.md"
@@ -1521,7 +1521,7 @@
       "originalTarget": "../app-files.md",
       "resolvedOriginalPath": "docs/app-files.md",
       "sourceRevision": "90e23b3ee96f53ec5900afc5991a21fffa58649d",
-      "owner": "foss-earth/ui",
+      "owner": "g-AI-org/3d-ui",
       "destinationPath": "docs/app-files.md",
       "status": "immutable compatibility reference; component transfer/publication pending",
       "newTarget": "https://github.com/foss-earth/foss-earth.github.io/blob/90e23b3ee96f53ec5900afc5991a21fffa58649d/docs/app-files.md"
@@ -1539,7 +1539,7 @@
       "originalTarget": "../diagnostics.md",
       "resolvedOriginalPath": "docs/diagnostics.md",
       "sourceRevision": "90e23b3ee96f53ec5900afc5991a21fffa58649d",
-      "owner": "foss-earth/ui",
+      "owner": "g-AI-org/3d-ui",
       "destinationPath": "docs/diagnostics.md",
       "status": "immutable compatibility reference; component transfer/publication pending",
       "newTarget": "https://github.com/foss-earth/foss-earth.github.io/blob/90e23b3ee96f53ec5900afc5991a21fffa58649d/docs/diagnostics.md"
@@ -1557,7 +1557,7 @@
       "originalTarget": "../app-files.md#the-page-and-a-browsers-copy-of-it",
       "resolvedOriginalPath": "docs/app-files.md",
       "sourceRevision": "90e23b3ee96f53ec5900afc5991a21fffa58649d",
-      "owner": "foss-earth/ui",
+      "owner": "g-AI-org/3d-ui",
       "destinationPath": "docs/app-files.md",
       "status": "immutable compatibility reference; component transfer/publication pending",
       "newTarget": "https://github.com/foss-earth/foss-earth.github.io/blob/90e23b3ee96f53ec5900afc5991a21fffa58649d/docs/app-files.md#the-page-and-a-browsers-copy-of-it"

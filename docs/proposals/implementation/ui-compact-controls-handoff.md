@@ -42,8 +42,8 @@ Read first:
 2. ~/gh/foss-earth/docs/docs/ui-layout.md, especially Paragraph grids,
    Compact segmented choices, and Settings describe one decision and its
    current effect. This is the authoritative design, not an example to reinterpret.
-3. ui/src/shell/choiceGroup.ts, ui/src/shell/settings/controls.ts and
-   ui/src/styles/ui.css. These already contain the shared compact track; use it.
+3. 3d-ui/src/shell/choiceGroup.ts, 3d-ui/src/shell/settings/controls.ts and
+   3d-ui/src/styles/ui.css. These already contain the shared compact track; use it.
 4. app/src/app/wasmPanel.ts and its tests for the current Component execution
    implementation, and app/build/component-execution/functional.md plus
    browser-map-mode/report.json for the latest verified Component execution UI.

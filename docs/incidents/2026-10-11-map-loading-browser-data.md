@@ -28,7 +28,7 @@ was responsible, or establish that a cache was corrupt.
 
 A read-only code review found separate storage mechanisms:
 
-- The [app-file worker](https://github.com/foss-earth/ui/blob/main/vite/appFilesWorker.js)
+- The [app-file worker](https://github.com/g-AI-org/3d-ui/blob/main/vite/appFilesWorker.js)
   stores app assets, rather than map tiles.
 - The [map cache](https://github.com/foss-earth/engine/blob/main/src/browser/mapCache.ts)
   falls back to network loading when its initialization fails.

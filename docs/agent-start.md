@@ -31,7 +31,7 @@ use the corresponding GitHub repo's README and public exports. Do not read every
 | Earth website assembly / hosting | [foss-earth/foss-earth.github.io](https://github.com/foss-earth/foss-earth.github.io) |
 | Geography, maps, terrain, globe camera and input | [foss-earth/engine](https://github.com/foss-earth/engine) |
 | GPU, renderer, resources and frame scheduling | [foss-earth/renderer](https://github.com/foss-earth/renderer) |
-| Settings, windows, shared controls, diagnostics and test feedback | [foss-earth/ui](https://github.com/foss-earth/ui) |
+| Settings, windows, shared controls, diagnostics and test feedback | [g-AI-org/3d-ui](https://github.com/g-AI-org/3d-ui) |
 | HUD and toolbar | [foss-earth/toolbar](https://github.com/foss-earth/toolbar) |
 | Build versions, provenance and About | [foss-earth/about](https://github.com/foss-earth/about) |
 | Dev tab and injected diagnostic views | [foss-earth/dev](https://github.com/foss-earth/dev) |

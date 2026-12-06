@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Provider-Agnostic Vector Overlay (OpenFreeMap &amp; OpenMapTiles) — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --ok-bg: #e8f7ee;
+      --ok-fg: #0f6b3a;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --ok-bg: #112a1d;
+        --ok-fg: #56d364;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 62rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.08rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 1.2rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0.75rem 0 1.5rem;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      font-weight: 600;
+      padding: 0.12rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+    }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); white-space: nowrap; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .callout {
+      background: var(--surface);
+      border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Provider-Agnostic Vector Overlay (OpenFreeMap &amp; OpenMapTiles)</h1>
+    <div class="meta">
+      <span class="badge">Implemented 2026-12-05 (Architecture A6)</span>
+      <span>Default: Roads, Borders, Buildings, Labels, and POIs default off</span>
+      <span>Default Provider: OpenFreeMap (<code>https://tiles.openfreemap.org/planet</code>, TileJSON 3.0.0, no API key, CORS <code>*</code>)</span>
+    </div>
+  </header>
+
+  <p>
+    FOSS Earth renders roads, administrative borders (country, state, county), extruded buildings, geographic place &amp; street labels,
+    and points of interest through one provider-agnostic vector overlay draped over any active basemap (raster terrain/imagery or Google Photorealistic 3D Tiles).
+    See <a href="geographic-place-labels.html">Geographic catalogue, place labels &amp; red-team architecture (A6)</a> for the full red-team comparison,
+    complexity analysis, license audit, and static airport/runway gazetteer design.
+  </p>
+
+  <h2>1. Provider Table &amp; Decoded Schema</h2>
+  <p>
+    The overlay reads Mapbox Vector Tiles (MVT) through one decoder and a provider table in
+    <a href="https://github.com/foss-earth/engine/blob/main/src/vector/tilejson.ts"><code>engine/src/vector/tilejson.ts</code></a>.
+    OpenFreeMap is the default entry; any OpenMapTiles-compatible TileJSON host (e.g., VersaTiles, self-hosted tileservers, or keyed MapTiler endpoints) joins via the same decoder without adding a second pipeline or renderer.
+    The vector provider selection does <strong>not</strong> retarget the procedural ocean coastline TileJSON, which keeps its dedicated OpenFreeMap coastline store.
+  </p>
+  <p>
+    The OpenFreeMap TileJSON <code>tiles</code> template is versioned (measured 2026-12-05 as
+    <code>https://tiles.openfreemap.org/planet/20261122_124456_pt/{z}/{x}/{y}.pbf</code>); the unversioned
+    <code>https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf</code> also returned HTTP 200 and serves as fallback if TileJSON cannot be read.
+    Zoom spans <code>0–14</code>. Decoded layers:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Layer</th>
+          <th>Zoom</th>
+          <th>Fields Retained</th>
+          <th>Usage in FOSS Earth</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>place</code></td>
+          <td>0–14</td>
+          <td><code>class</code>, <code>name</code>, <code>name:latin</code>, <code>name:en</code>, <code>rank</code>, <code>capital</code></td>
+          <td>Country, state/region, city, town, village, suburb/neighborhood, and locality labels (plus polar &amp; public-domain <code>FEGB</code> bootstrap for z0–z3 and |lat| &gt; 85.05°).</td>
+        </tr>
+        <tr>
+          <td><code>boundary</code></td>
+          <td>0–14</td>
+          <td><code>admin_level</code>, <code>maritime</code>, <code>disputed</code></td>
+          <td>Country (<code>admin_level=2</code>), state/province (<code>admin_level=4</code>), and county/district (<code>admin_level=6</code>) ground-draped ribbons. Maritime boundaries (<code>maritime=1</code>) are dropped; disputed borders render muted/dashed.</td>
+        </tr>
+        <tr>
+          <td><code>transportation</code></td>
+          <td>4–14</td>
+          <td><code>class</code>, <code>subclass</code>, <code>brunnel</code>, <code>layer</code>, <code>ramp</code></td>
+          <td>Classed road ribbons (<code>minor</code> covers residential/unclassified streets). Bridges lifted, tunnels darker on ground.</td>
+        </tr>
+        <tr>
+          <td><code>transportation_name</code></td>
+          <td>6–14</td>
+          <td><code>class</code>, <code>subclass</code>, <code>name</code>, <code>name:latin</code>, <code>name:en</code>, <code>ref</code></td>
+          <td>Highway shields and street names (shown only once close enough that z14 tiles supply them).</td>
+        </tr>
+        <tr>
+          <td><code>poi</code></td>
+          <td>11–14</td>
+          <td><code>class</code>, <code>subclass</code>, <code>name</code>, <code>name:latin</code>, <code>name:en</code>, <code>rank</code>, <code>indoor</code></td>
+          <td>Interactive category icons and labels, pickable via <code>PoiDescriptor</code> and <code>poiTracking</code>.</td>
+        </tr>
+        <tr>
+          <td><code>building</code></td>
+          <td>13–14</td>
+          <td><code>render_height</code>, <code>render_min_height</code>, <code>hide_3d</code></td>
+          <td>Extruded footprints snapped to sampled terrain elevation along the ellipsoid normal.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    Unused <code>name:*</code> translations in the protobuf key dictionary are discarded at decode time.
+    For dense POI layers, clutter classes (parking, bicycle parking, benches, waste baskets, bollards, etc.) are dropped during decode and remaining POIs are capped per tile.
+  </p>
+
+  <h2>2. Measured Tile Payloads (OpenFreeMap, 2026-12-05)</h2>
+  <p>
+    Tiles are gzip-compressed on the wire. Sizes below record <code>Content-Length</code> (gzip) and decoded <code>.pbf</code> bytes before clutter filtering:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>View</th>
+          <th class="num">z</th>
+          <th>x, y</th>
+          <th class="num">gzip</th>
+          <th class="num">pbf</th>
+          <th class="num">Roads</th>
+          <th>Buildings</th>
+          <th class="num">Places</th>
+          <th class="num">POIs</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Rural Kansas (38.48, −100.9)</td>
+          <td class="num">4</td>
+          <td>3, 6</td>
+          <td class="num">194 KB</td>
+          <td class="num">338 KB</td>
+          <td class="num">6</td>
+          <td>none</td>
+          <td class="num">317</td>
+          <td class="num">0</td>
+        </tr>
+        <tr>
+          <td>Rural Kansas</td>
+          <td class="num">14</td>
+          <td>3599, 6291</td>
+          <td class="num">13 KB</td>
+          <td class="num">19 KB</td>
+          <td class="num">18</td>
+          <td>1 feature, 496 rings, 5 m</td>
+          <td class="num">1</td>
+          <td class="num">36</td>
+        </tr>
+        <tr>
+          <td>Suburban Eden Prairie (44.854, −93.471)</td>
+          <td class="num">14</td>
+          <td>3938, 5903</td>
+          <td class="num">44 KB</td>
+          <td class="num">62 KB</td>
+          <td class="num">52</td>
+          <td>2 features, 1186 rings, 5–11 m</td>
+          <td class="num">1</td>
+          <td class="num">183</td>
+        </tr>
+        <tr>
+          <td>Minneapolis downtown (44.978, −93.265)</td>
+          <td class="num">12</td>
+          <td>986, 1473</td>
+          <td class="num">84 KB</td>
+          <td class="num">133 KB</td>
+          <td class="num">1,683</td>
+          <td>none (buildings start at z13)</td>
+          <td class="num">35</td>
+          <td class="num">15</td>
+        </tr>
+        <tr>
+          <td>Minneapolis downtown</td>
+          <td class="num">14</td>
+          <td>3947, 5895</td>
+          <td class="num">147 KB</td>
+          <td class="num">245 KB</td>
+          <td class="num">823</td>
+          <td>186 features, 935 rings, median 42 m, max 241 m, 30 <code>hide_3d</code></td>
+          <td class="num">30</td>
+          <td class="num">2,620</td>
+        </tr>
+        <tr>
+          <td>Manhattan (40.758, −73.986)</td>
+          <td class="num">14</td>
+          <td>4824, 6157</td>
+          <td class="num">402 KB</td>
+          <td class="num">689 KB</td>
+          <td class="num">1,099</td>
+          <td>1,537 features, 4,847 rings, median 60 m, p90 170 m, max 444 m, 79 <code>hide_3d</code></td>
+          <td class="num">30</td>
+          <td class="num">6,642</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <ul>
+    <li><strong>Multipolygon splitting:</strong> Sparse tiles pack hundreds of footprints into one multipolygon feature; rings are split into individual footprints sharing <code>render_height</code>.</li>
+    <li><strong>Translation bloat vs. coordinates:</strong> Manhattan's raw POI layer was 406 KB for 6,642 points mostly due to localized name strings. Dropping unused locales and clutter classes during worker decode shrinks resident RAM dramatically.</li>
+    <li><strong>Bounded residency:</strong> A resident cap of 32 tiles (max 4 concurrent downloads) stores only the filtered decoded integer-coordinate subset, never retaining raw protobufs or float64 ECEF arrays.</li>
+  </ul>
+
+  <h2>3. Architecture A6 Runtime Pipeline</h2>
+  <p>
+    Every vector layer runs identically on <strong>WebGL2</strong> and <strong>WebGPU</strong>, supports both <strong>rectilinear</strong> and <strong>Panini</strong> projections,
+    respects <strong>partial world viewports</strong> and UI safe-area exclusion rectangles, and preserves FOSS Earth's <strong>render-on-demand</strong> contract
+    (zero fetches and zero per-frame work when overlays are off or camera/tiles/terrain are unchanged).
+  </p>
+
+  <h3>3.1 Multi-Zoom Frustum, Panini Scale &amp; WGS84 Horizon Culling</h3>
+  <ul>
+    <li><a href="https://github.com/foss-earth/engine/blob/main/src/vector/tileMath.ts"><code>engine/src/vector/tileMath.ts</code></a> selects visible tiles across a multi-zoom oblique frustum (coarse tiles toward the horizon, fine tiles near the foreground), applying Panini horizontal scale compensation, antimeridian longitude wrapping, and pure geometric WGS84 horizon culling (no <code>worldRoot</code> matrix inverse dependency, no <code>Math.asin</code> singularities).</li>
+    <li><a href="https://github.com/foss-earth/engine/blob/main/src/vector/bootstrap.ts"><code>engine/src/vector/bootstrap.ts</code></a> provides a tiny embedded public-domain <code>FEGB</code> bootstrap set covering coarse global continents/countries/major cities plus high-latitude polar places beyond Web Mercator's <code>±85.051129°</code> cutoff.</li>
+  </ul>
+
+  <h3>3.2 Off-Main-Thread MVT Worker Decode Pool</h3>
+  <ul>
+    <li><a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkerProtocol.ts"><code>vectorDecodeWorkerProtocol.ts</code></a>,
+        <a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkerKernel.ts"><code>vectorDecodeWorkerKernel.ts</code></a>,
+        <a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkers.ts"><code>vectorDecodeWorkers.ts</code></a>, and
+        <a href="https://github.com/foss-earth/app/blob/main/src/app/vectorDecode.worker.ts"><code>app/src/app/vectorDecode.worker.ts</code></a>
+        decode fetched <code>.pbf</code> tiles off the main thread using Transferable <code>ArrayBuffer</code> payloads.</li>
+    <li>Decoding a dense Minneapolis z14 tile (~29 ms CPU) never blocks camera interaction or frame presentation; headless and Node/test environments transparently fall back to synchronous main-thread decode.</li>
+  </ul>
+
+  <h3>3.3 Final-Screen-Space Batched Dual GLSL+WGSL Symbol Renderer</h3>
+  <ul>
+    <li><a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/screenSymbolRenderer.ts"><code>engine/src/babylon/vector/screenSymbolRenderer.ts</code></a> renders all selected place labels, street labels, and POI category discs in a single batched screen-space pass with both GLSL (WebGL2) and WGSL (WebGPU) shaders.</li>
+    <li>Anchors project through the active globe camera (including Panini warp), then quads emit upright in exact CSS pixel sizes — eliminating Panini text shear and per-label Babylon <code>Mesh</code> allocations.</li>
+    <li>Depth occlusion uses a conservative projected depth bias without any GPU-to-CPU depth readback.</li>
+    <li>POIs integrate with <a href="https://github.com/foss-earth/engine/blob/main/src/layers/poiTracking.ts"><code>poiTracking.ts</code></a> via screen-space hit-testing returning <code>PoiDescriptor</code> metadata for hover highlight and click-to-track without per-POI scene meshes.</li>
+  </ul>
+
+  <h3>3.4 Structural Hierarchy Declutter &amp; UI Exclusion</h3>
+  <ul>
+    <li><a href="https://github.com/foss-earth/engine/blob/main/src/vector/declutter.ts"><code>engine/src/vector/declutter.ts</code></a> uses a flat typed-array screen-space grid with deterministic priority tiers:
+        countries &gt; states/regions &gt; capitals/major cities &gt; towns/neighborhoods &gt; POIs &gt; street names.</li>
+    <li>Structural tier protection prevents dense POIs or street names from evicting higher-tier geographic context.</li>
+    <li>Visibility hysteresis bonus (<code>+150</code>) stabilizes already-shown labels across small camera motions and orbits.</li>
+    <li>UI safe-area exclusion rectangles (<code>UiExclusionRect</code>) and partial viewport bounds prevent labels from colliding with the toolbar or bleeding outside split/partial viewports.</li>
+  </ul>
+
+  <h3>3.5 Borders, Roads &amp; Extruded Buildings</h3>
+  <ul>
+    <li><strong>Administrative borders</strong> (<a href="https://github.com/foss-earth/engine/blob/main/src/vector/geometry.ts"><code>geometry.ts</code></a> + <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/vectorOverlay.ts"><code>vectorOverlay.ts</code></a>):
+        draped ribbons for Country (<code>admin_level=2</code>), State/Region (<code>admin_level=4</code>), and County/District (<code>admin_level=6</code>), scaled cleanly with altitude and distinct dashed/muted styling for disputed boundaries.</li>
+    <li><strong>Roads:</strong> classed ribbons (motorways/trunks from mid zooms, local streets only close-up), screen-pixel minimum floor so highways remain visible from altitude, lifted bridges, darker tunnels, and depth bias to avoid z-fighting.</li>
+    <li><strong>Buildings:</strong> extruded footprints in float32 offsets from a float64 tile origin parented to <code>worldRoot</code> (surviving floating-origin shifts without rebuilding vertices). Missing heights default to 8 m; <code>hide_3d</code> is skipped; 16×16 surface height samples on 2D basemaps (10×10 on Google 3D Tiles); hidden by default on Google 3D Tiles unless explicitly enabled. One tile meshes per frame; terrain revisions incrementally re-drape resident tiles.</li>
+  </ul>
+
+  <h2>4. Controls &amp; Settings</h2>
+  <p>Exposed on the <strong>Basemap</strong> tab under <strong>Vector overlays</strong> (internal ids <code>basemap</code> / <code>vector</code>, defined in <a href="https://github.com/foss-earth/engine/blob/main/src/settings/catalogue/vector.ts"><code>engine/src/settings/catalogue/vector.ts</code></a>):</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Control</th>
+          <th>Setting ID</th>
+          <th>Default</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Roads</td><td><code>map.vector.roads</code></td><td>Off</td><td>Classed road ribbons + bridges/tunnels</td></tr>
+        <tr><td>Borders</td><td><code>map.vector.borders</code></td><td>Off</td><td>Country, state/region, and county administrative borders</td></tr>
+        <tr><td>Buildings</td><td><code>map.vector.buildings</code></td><td>Off</td><td>Extruded footprints snapped to terrain</td></tr>
+        <tr><td>Labels</td><td><code>map.vector.labels</code></td><td>Off</td><td>Place, region, country, and street labels</td></tr>
+        <tr><td>Points of interest</td><td><code>map.vector.pois</code></td><td>Off</td><td>Interactive pickable POI marks &amp; labels</td></tr>
+        <tr><td>Label density</td><td><code>map.vector.density</code></td><td>Balanced</td><td>Controls viewport label budget and collision padding</td></tr>
+        <tr><td>Buildings on Google 3D Tiles</td><td><code>map.vector.buildingsOnPhotorealistic</code></td><td>Off</td><td>Suppresses duplicate extrusions over Google photogrammetry by default</td></tr>
+        <tr><td>Vector provider</td><td><code>map.vector.provider</code></td><td><code>openfreemap</code></td><td>Provider table key (OpenFreeMap default; OpenMapTiles-compatible hosts share one decoder)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>
+    When all five visual toggles (<code>roads</code>, <code>borders</code>, <code>buildings</code>, <code>labels</code>, <code>pois</code>) are off — or while the globe is suspended —
+    the client issues <strong>0 TileJSON requests</strong> and <strong>0 tile fetches</strong>. Active downloads report through the shared map byte counter.
+  </p>
+
+  <h2>5. Measured Verification Results</h2>
+  <div class="callout">
+    <ul>
+      <li><strong>Minneapolis z14 fixture</strong> (<code>engine/tests/fixtures/openfreemap-minneapolis-z14.pbf</code>, 244,643 bytes on disk): decodes in ~29 ms off-main-thread; after class filtering, clutter drops, and per-tile caps, kept memory is 157,824 bytes (731 roads, 884 split building footprints from 186 features, 30 places, 180 POIs). Road ribbons cap at 16,000 vertices (679,968 bytes combined road + building mesh data).</li>
+      <li><strong>Zero-cost idle path:</strong> With all overlays off, 0 fetches start. With roads on in a close view, max 4 tile downloads run in flight (1 TileJSON + 4 tiles = 5 starts).</li>
+      <li><strong>Automated verification (2026-12-05):</strong> <code>engine</code> 64/64 tests passed across 8 test suites (including <code>vectorPipelineUpgrade.test.ts</code>, <code>vectorOverlay.test.ts</code>, and <code>location/airports.test.ts</code>), <code>npm run lint</code> 0 errors, <code>npm run build</code> 0 errors; <code>app</code> 34/34 tests passed across 4 suites, <code>npm run typecheck</code> &amp; <code>npm run lint</code> 0 errors; <code>gazetteer</code> 3/3 tests passed, <code>npm run typecheck</code> &amp; <code>npm run build</code> 0 errors.</li>
+    </ul>
+  </div>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation layout — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Documentation layout</h1>
+    <p class="meta">Applies across <strong>foss-earth</strong>, <strong>0SFS</strong>, and <strong>UMN-VR</strong> · Updated 2026-12-05</p>
+  </header>
+
+  <p>
+    These rules apply in <code>foss-earth</code>, <code>0SFS</code>, and <code>UMN-VR</code>.
+    A hub <code>README.md</code> lists each page under <strong>Current</strong>, <strong>Proposals</strong>, or <strong>Archive</strong>.
+    That list is the kind.
+  </p>
+
+  <p>
+    Component repositories keep their own <code>docs/</code> for behavior they own. Org <code>AGENTS.md</code> stays the policy entry point.
+    Do not flatten <code>foss-earth/docs/docs/</code>; other repositories link those GitHub paths.
+  </p>
+
+  <div class="callout">
+    <strong>HTML documentation format (required for new and updated docs)</strong>
+    Documentation across <code>foss-earth</code>, <code>0SFS</code>, and <code>UMN-VR</code> is transitioning from <code>.md</code> to self-contained <code>.html</code>.
+    <ul>
+      <li><strong>New documentation</strong> (guides, proposals, architectural reviews, validation reports) must be authored in <code>.html</code>.</li>
+      <li><strong>Updating existing <code>.md</code> documentation</strong>: rewrite the updated document as a self-contained <code>.html</code> file (inline CSS, light/dark mode friendly, GitHub links for cross-repo references), remove the superseded <code>.md</code> file when no external immutable link pin requires it, and update the hub index (<code>README.md</code>) links.</li>
+      <li><strong>Exceptions</strong>: keep repository entry points rendered directly by Git hosting platforms (<code>README.md</code>, <code>AGENTS.md</code>, <code>CONTRIBUTING.md</code>, <code>CODE_OF_CONDUCT.md</code>, <code>SECURITY.md</code>) in <code>.md</code>.</li>
+    </ul>
+  </div>
+
+  <h2>Categories</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Kind</th>
+        <th>Meaning &amp; Location</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Current</strong></td>
+        <td>How the code works today. Lives next to the owning repository (or in <code>foss-earth/docs/docs/</code> for cross-repo guides). Linked under <em>Current</em> in that repo's <code>README.md</code>.</td>
+      </tr>
+      <tr>
+        <td><strong>Proposal</strong></td>
+        <td>Not shipped, or shipped and retained as the architectural design record. Stays in <code>docs/proposals/</code> (in <code>foss-earth/docs</code>: <code>docs/docs/proposals/</code>). A Status line does not make it current; the <code>README.md</code> <em>Current</em> list does.</td>
+      </tr>
+      <tr>
+        <td><strong>Handoff</strong></td>
+        <td>A session brief, continuation prompt, or delegate note. Not a procedure. Listed only under <em>Archive</em>. File under <code>docs/archive/sessions/</code> only when nothing outside the repo links it.</td>
+      </tr>
+      <tr>
+        <td><strong>Measurement</strong></td>
+        <td>Dated notes stay in <code>docs/performance/YYYY-MM-DD/</code>. One ledger or backlog links them. Do not copy measurements into a second guide.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>One body, many readers</h2>
+  <p>
+    If two repositories carry the same text, one path is canonical and the other file is a short pointer that keeps the old path.
+    In documentation meant to be read in a browser, link to files in other repositories using full <code>https://github.com/&lt;org&gt;/&lt;repo&gt;/blob/main/…</code> URLs so readers without sibling checkouts can open them.
+  </p>
+
+  <h2>Authoring checklist for HTML docs</h2>
+  <ul>
+    <li>Self-contained single file: inline <code>&lt;style&gt;</code>, no external CDN fonts or scripts, supports <code>prefers-color-scheme: dark</code> and <code>light</code>.</li>
+    <li>Semantic structure: proper <code>&lt;h1&gt;</code>–<code>&lt;h3&gt;</code> hierarchy, responsive tables, readable monospace code blocks, and explicit date + status header.</li>
+    <li>GitHub links for cross-repository code symbols and files; relative links for sibling documents inside the same repository.</li>
+    <li>Keep <code>docs/README.md</code> updated whenever a <code>.md</code> document is migrated to <code>.html</code> or a new <code>.html</code> document is added.</li>
+  </ul>
+</body>
+</html>

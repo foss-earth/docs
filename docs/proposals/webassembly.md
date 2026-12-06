@@ -388,10 +388,10 @@ Owner: 0SFS (F6), with the fork. Done when:
 ## 3. Isolation from the service worker
 
 **Built, 18 October 2026, not deployed.** The changes below are built in
-`ui/vite/appFilesWorker.js` (the worker), `ui/src/browser/isolation.ts` (the
+`3d-ui/vite/appFilesWorker.js` (the worker), `3d-ui/src/browser/isolation.ts` (the
 first script) and `app/vite/appFiles.ts`, behind Settings → App files →
 Cross-origin isolation (`app.isolation`, on by default). How it works:
-[ui's app-files.md](https://github.com/foss-earth/ui/blob/main/docs/app-files.md#cross-origin-isolation).
+[3d-ui's app-files.md](https://github.com/g-AI-org/3d-ui/blob/main/docs/app-files.md#cross-origin-isolation).
 It differs from the plan here:
 
 - **Headers only where they count.** The worker adds them to navigations,
@@ -469,7 +469,7 @@ It differs from the plan here:
    whole address.
 4. **The first visit.** A short script runs first in `<head>`, before the
    browser-recovery script and the app's module. Like browser recovery's
-   `ui/src/browser/browserData.ts`, it is TypeScript without imports, which
+   `3d-ui/src/browser/browserData.ts`, it is TypeScript without imports, which
    its plugin inlines into the page. It acts when all of these are true:
    - the page isn't isolated;
    - the browser has service workers;

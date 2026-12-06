@@ -47,8 +47,8 @@ Read first:
   threaded implementation works without checking the actual bytes/results.
 - the `*-WASM/` READMEs and the plan docs/docs/proposals/webassembly.md Status table.
 - app/src/app/wasmPanel.ts, wasmPanel.css, wasmReport.ts, browserPolicy.ts,
-  engine/src/settings/catalogue/wasm.ts, ui/src/shell/choiceGroup.ts,
-  ui/src/shell/settings/controls.ts and ui/src/styles/ui.css.
+  engine/src/settings/catalogue/wasm.ts, 3d-ui/src/shell/choiceGroup.ts,
+  3d-ui/src/shell/settings/controls.ts and 3d-ui/src/styles/ui.css.
 - Current UI evidence: app/build/component-execution/functional.md and
   browser-map-mode/report.json (compact titles/help, inline title/control flow,
   expanded-first order, actual tints, live mode filtering, desktop/phone,
@@ -178,7 +178,7 @@ remaining TODOs. Functional UI completion and performance gains are separate.
 Preserve concurrent dirty work; re-read before exact edits. No staging, commits,
 pushes, deployment, sudo, installations, external repositories or credentials.
 Another session owns deployed cross-origin isolation (plan step 3): leave
-ui/vite/appFilesWorker.js, app/vite/appFiles.ts, app/vite/crossOriginIsolation.ts
+3d-ui/vite/appFilesWorker.js, app/vite/appFiles.ts, app/vite/crossOriginIsolation.ts
 and service-worker registration to it. Derive threaded availability from the
 runtime's crossOriginIsolated/report, never from assumptions about the host.
 Use dev/preview ports other than 5390-5399, which that session uses.

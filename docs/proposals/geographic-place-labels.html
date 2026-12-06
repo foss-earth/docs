@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geographic Catalogue, Place Labels, Borders &amp; Vector Overlay (A6) — FOSS Earth</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182133;
+      --border: #26324a;
+      --text: #e6edf7;
+      --muted: #9aa9c4;
+      --heading: #f8fafc;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --purple: #c084fc;
+      --purple-soft: rgba(192, 132, 252, 0.14);
+      --code-bg: #0d1320;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #f1f5fb;
+      --border: #d7e0ef;
+      --text: #1e293b;
+      --muted: #52627a;
+      --heading: #0f172a;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.11);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.11);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.10);
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.10);
+      --code-bg: #eef2f9;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.12em 0.4em;
+      word-break: break-word;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      max-width: 1480px;
+      margin: 0 auto;
+      gap: 28px;
+      padding: 24px 24px 64px;
+    }
+
+    /* Sidebar TOC */
+    .sidebar {
+      position: sticky;
+      top: 20px;
+      align-self: start;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .theme-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    .toc { list-style: none; margin: 0; padding: 0; }
+    .toc li { margin: 2px 0; }
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc a:hover, .toc a.active {
+      background: var(--accent-soft);
+      color: var(--heading);
+      text-decoration: none;
+    }
+    .toc .toc-sub { padding-left: 22px; font-size: 12.2px; }
+
+    /* Main content */
+    main { min-width: 0; }
+
+    header.hero {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 28px;
+      line-height: 1.22;
+      color: var(--heading);
+      letter-spacing: -0.02em;
+    }
+
+    .hero-meta {
+      color: var(--muted);
+      font-size: 13.5px;
+      margin: 0;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 20px;
+      color: var(--heading);
+      letter-spacing: -0.01em;
+      scroll-margin-top: 20px;
+    }
+
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 16px;
+      color: var(--heading);
+      scroll-margin-top: 20px;
+    }
+
+    h4 {
+      margin: 18px 0 8px;
+      font-size: 14.5px;
+      color: var(--accent);
+      scroll-margin-top: 20px;
+    }
+
+    p { margin: 0 0 12px; }
+    ul, ol { margin: 0 0 14px; padding-left: 22px; }
+    li { margin-bottom: 6px; }
+
+    /* Badges & Callouts */
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .b-blue   { background: var(--accent-soft); color: var(--accent); border-color: rgba(96,165,250,0.3); }
+    .b-green  { background: var(--green-soft);  color: var(--green);  border-color: rgba(52,211,153,0.3); }
+    .b-amber  { background: var(--amber-soft);  color: var(--amber);  border-color: rgba(251,191,36,0.3); }
+    .b-red    { background: var(--red-soft);    color: var(--red);    border-color: rgba(248,113,113,0.3); }
+    .b-purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(192,132,252,0.3); }
+
+    .callout {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 14px 0 16px;
+    }
+    .callout.warn { border-left-color: var(--amber); }
+    .callout.good { border-left-color: var(--green); }
+    .callout.danger { border-left-color: var(--red); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--heading);
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin: 14px 0 18px;
+      background: var(--surface-2);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.2px;
+      line-height: 1.5;
+    }
+
+    thead th {
+      background: var(--surface);
+      color: var(--heading);
+      font-weight: 700;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 2px solid var(--border);
+      vertical-align: bottom;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(96, 165, 250, 0.05); }
+
+    .col-rec {
+      background: rgba(52, 211, 153, 0.07);
+    }
+    thead th.col-rec {
+      background: rgba(52, 211, 153, 0.14);
+      border-bottom-color: var(--green);
+    }
+
+    /* SVG Diagram */
+    .diagram-box {
+      overflow-x: auto;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 14px 0 18px;
+    }
+    .diagram-box svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .trap-list {
+      display: grid;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .trap-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .trap-item strong.trap-title {
+      display: block;
+      color: var(--heading);
+      margin-bottom: 4px;
+    }
+
+    .math {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      color: var(--heading);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; padding: 14px; }
+      .sidebar { position: static; max-height: none; }
+    }
+
+    @media print {
+      body { background: #fff; color: #111; font-size: 11pt; }
+      .sidebar, .theme-btn { display: none !important; }
+      .layout { display: block; padding: 0; max-width: none; }
+      section.card, header.hero { box-shadow: none; break-inside: avoid; border: 1px solid #ccc; }
+      a { color: #0b57d0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Table of Contents">
+      <div class="sidebar-head">
+        <span class="sidebar-title">Review Navigation</span>
+        <button class="theme-btn" id="themeToggle" type="button">Light mode</button>
+      </div>
+      <ul class="toc">
+        <li><a href="#sec-0">0. Prior Agent Audit &amp; Repo State</a></li>
+        <li><a href="#sec-a">A. Executive Decision</a></li>
+        <li><a href="#sec-b">B. Architecture Comparison (Q1–Q2)</a></li>
+        <li><a href="#sec-c">C. Runtime Dataflow &amp; Complexity</a></li>
+        <li><a class="toc-sub" href="#sec-c1">C.1 Runtime Dataflow Diagram</a></li>
+        <li><a class="toc-sub" href="#sec-c2">C.2 Output-Sensitive Complexity</a></li>
+        <li><a class="toc-sub" href="#sec-c3">C.3 All 12 Camera View Cases</a></li>
+        <li><a class="toc-sub" href="#sec-c4">C.4 Deep Dives (Q4–Q7)</a></li>
+        <li><a href="#sec-d">D. FOSS Earth Source Inspection (Q3, Q8)</a></li>
+        <li><a class="toc-sub" href="#sec-d1">D.1 Reusable Modules</a></li>
+        <li><a class="toc-sub" href="#sec-d2">D.2 Source-Verified Traps</a></li>
+        <li><a class="toc-sub" href="#sec-d3">D.3 Data, Hosting &amp; ODbL Audit (Q8)</a></li>
+        <li><a href="#sec-e">E. Primary-Source Research Links</a></li>
+        <li><a href="#sec-f">F. Benchmark &amp; Prototype Plan (Q9)</a></li>
+        <li><a href="#sec-g">G. Red-Team Findings &amp; Falsifiers (Q10)</a></li>
+        <li><a href="#sec-h">H. Prioritized Proposal Changes</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <div class="eyebrow">
+          <span class="badge b-blue">Independent Architecture Red-Team</span>
+          <span class="badge b-green">Recommendation: Hybrid Dual-Track (A6)</span>
+          <span class="badge b-purple">Read-Only Codebase &amp; License Audit</span>
+        </div>
+        <h1>FOSS Earth Geographic Place Labels, Borders &amp; Vector Overlay — Red-Team Review</h1>
+        <p class="hero-meta">
+          Target proposal: <code>foss-earth/docs</code> <code>main:docs/proposals/geographic-place-labels.md</code> &amp; <code>docs/docs/proposals/openfreemap-vector-layers.md</code> &nbsp;|&nbsp;
+          Reviewed: 2026-12-05 &nbsp;|&nbsp;
+          Epistemic labels distinguish <span class="badge b-blue">Observed Source Fact</span>, <span class="badge b-purple">Measured Benchmark Fact</span>, and <span class="badge b-amber">Reviewer Inference</span>.
+        </p>
+      </header>
+
+<section class="card" style="border-left: 4px solid #2ea043; background: rgba(46, 160, 67, 0.08); margin-bottom: 24px; padding: 18px 20px; border-radius: 8px;">
+  <h2 style="margin-top: 0;">Shipped Implementation Record (2026-12-05 — Architecture A6)</h2>
+  <p>
+    <strong>Status:</strong> Implemented and verified on 2026-12-05 across
+    <a href="https://github.com/foss-earth/engine"><code>foss-earth/engine</code></a>,
+    <a href="https://github.com/foss-earth/app"><code>foss-earth/app</code></a>, and
+    <a href="https://github.com/foss-earth/gazetteer"><code>foss-earth/gazetteer</code></a>.
+    Companion overlay specification: <a href="openfreemap-vector-layers.html"><code>openfreemap-vector-layers.html</code></a>.
+  </p>
+  <ul>
+    <li><strong>Provider-agnostic vector pipeline &amp; Country/State/County borders:</strong>
+      <a href="https://github.com/foss-earth/engine/blob/main/src/vector/tilejson.ts"><code>tilejson.ts</code></a>,
+      <a href="https://github.com/foss-earth/engine/blob/main/src/vector/openMapTiles.ts"><code>openMapTiles.ts</code></a>,
+      <a href="https://github.com/foss-earth/engine/blob/main/src/vector/geometry.ts"><code>geometry.ts</code></a>,
+      <a href="https://github.com/foss-earth/engine/blob/main/src/vector/tileMath.ts"><code>tileMath.ts</code></a> (multi-zoom oblique frustum, Panini horizontal scale, pure geometric WGS84 horizon culling, antimeridian wrap),
+      <a href="https://github.com/foss-earth/engine/blob/main/src/vector/bootstrap.ts"><code>bootstrap.ts</code></a> (public-domain + polar <code>FEGB</code> fallback beyond &plusmn;85.05&deg;), and
+      <a href="https://github.com/foss-earth/engine/blob/main/src/vector/declutter.ts"><code>declutter.ts</code></a> (flat typed-array screen grid, structural tier protection, +150 hysteresis, UI safe-area exclusion).</li>
+    <li><strong>Off-main-thread Worker MVT decode pool:</strong>
+      <a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkerProtocol.ts"><code>vectorDecodeWorkerProtocol.ts</code></a>,
+      <a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkerKernel.ts"><code>vectorDecodeWorkerKernel.ts</code></a>,
+      <a href="https://github.com/foss-earth/engine/blob/main/src/browser/vectorDecodeWorkers.ts"><code>vectorDecodeWorkers.ts</code></a>, and
+      <a href="https://github.com/foss-earth/app/blob/main/src/app/vectorDecode.worker.ts"><code>app/src/app/vectorDecode.worker.ts</code></a>.</li>
+    <li><strong>Final-screen-space batched dual GLSL+WGSL symbol renderer:</strong>
+      <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/screenSymbolRenderer.ts"><code>screenSymbolRenderer.ts</code></a> and
+      <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/vector/vectorOverlay.ts"><code>vectorOverlay.ts</code></a> (single batched draw call for crisp CSS-pixel text &amp; pickable <code>PoiDescriptor</code> marks under WebGL2, WebGPU, rectilinear, and Panini).</li>
+    <li><strong>Static binary gazetteer airport/runway lookup (zero Overpass runtime dependency):</strong>
+      <a href="https://github.com/foss-earth/engine/blob/main/src/location/provider/gazetteerCodec.ts"><code>gazetteerCodec.ts</code></a>,
+      <a href="https://github.com/foss-earth/engine/blob/main/src/location/provider/searchAirports.ts"><code>searchAirports.ts</code></a>, and
+      <a href="https://github.com/foss-earth/gazetteer/blob/main/src/pack.ts"><code>gazetteer/src/pack.ts</code></a> (gzip wire-byte folding for 16&ndash;64 KiB compressed band + SHA-256 provenance manifest).</li>
+    <li><strong>Verification (2026-12-05):</strong> <code>engine</code> 64/64 tests, 0 lint errors, clean build; <code>app</code> 34/34 tests, 0 typecheck/lint errors; <code>gazetteer</code> 3/3 tests, clean typecheck &amp; build.</li>
+  </ul>
+</section>
+
+
+      <!-- SECTION 0 -->
+      <section class="card" id="sec-0">
+        <h2>0. Audit of Prior Overlapping Agent Work &amp; Repository State</h2>
+        <p>Before evaluating the proposal, prior overlapping agent sessions were inspected via <code>~/gh/g-AI/IDE-agents-CLI/ide-agents</code> alongside live git states across sibling repositories in <code>~/gh/foss-earth</code> and <code>0SFS/fly</code>:</p>
+        <ol>
+          <li>
+            <strong>Session <code>cursor:a22b01ea-0152-42b8-9b82-238f65cd8cd0</code> ("Runway Data Debug", <code>cursor-acp</code>)</strong> <span class="badge b-blue">Observed Source Fact</span>
+            <ul>
+              <li>Built and published the static runway catalogue in <code>foss-earth/gazetteer</code> (<code>main</code> @ <code>2e362a8</code>) and <code>foss-earth/gazetteer-data</code> (<code>main</code> @ <code>2d4dd8a</code>), live at <a href="https://foss-earth.github.io/gazetteer-data/v1/manifest.json" target="_blank" rel="noopener"><code>https://foss-earth.github.io/gazetteer-data/v1/</code></a> (14,579 airports, 46 adaptive Mercator tiles, 494,351 B uncompressed <code>airports.idx</code>).</li>
+              <li>Wired <code>0SFS/fly/src/flight/location/lookup/searchAirports.ts</code> (lines 30–149) to query the static catalogue first, <strong>but</strong> lines 125–141 still retain a live fallback to <code>FreeAirportDB</code> for missing elevations, and <code>foss-earth/engine/src/location/provider/searchAirports.ts</code> (lines 102–120) on <code>migrate-g-ai-3d-ui</code> still calls Overpass and FreeAirportDB directly.</li>
+              <li>Committed the target proposal (<code>docs/proposals/geographic-place-labels.md</code>) on <code>docs</code> <strong><code>main</code></strong> (<code>e96d8a7</code>), while the checked-out working trees of both <code>docs</code> (<code>321a6ca</code>) and <code>engine</code> (<code>b2a32d1</code>) are on branch <strong><code>migrate-g-ai-3d-ui</code></strong> (diverged from <code>main</code> @ <code>0beef37</code>).</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Session <code>cursor:c4cdb167-401e-44e8-944f-1ab139328c03</code> ("OpenFreeMap Vector Layers")</strong> <span class="badge b-blue">Observed Source Fact</span>
+            <ul>
+              <li>Implemented an early OpenFreeMap vector overlay on <code>engine</code> <code>migrate-g-ai-3d-ui</code> (<code>b2a32d1</code>) in <code>engine/src/vector/*</code> and <code>engine/src/babylon/vector/vectorOverlay.ts</code> plus <code>docs/docs/proposals/openfreemap-vector-layers.md</code>.</li>
+              <li>Draws roads, buildings, POIs, and place labels, <strong>but</strong> exhibits severe performance and correctness traps: 29 ms main-thread MVT decode per tile, 4 MiB whole-canvas texture upload per layout, hard 64-label cap, no horizon/globe culling, rendering-group 3 depth-clear collision with <code>deviceLocationMarker.ts</code>, ignored partial viewports/UI occlusion, missing <code>boundary</code> layer for country/state/county borders, and per-POI Babylon meshes.</li>
+            </ul>
+          </li>
+        </ol>
+      </section>
+
+      <!-- SECTION A -->
+      <section class="card" id="sec-a">
+        <h2>A. Executive Decision</h2>
+        <div class="callout good">
+          <strong>Global optimality is unprovable</strong> across unbounded graphics, indexing, and data-distribution designs. Within the bounded space of browser-native WebGPU/WebGL2 globe renderers targeting desktop and mobile without proprietary server backends, the strongest evidence-backed <strong>Pareto-optimal architecture</strong> is <strong><code>A6</code> — Dual-Track Worker-Decoded Multi-LOD Vector Overlay + Compact Static Gazetteer/Polar Bootstrap + Final-Screen-Space Instanced MSDF/SDF Glyph &amp; Icon Atlas</strong>.
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Recommended Setup</div>
+            <div class="kpi-val">A6 Hybrid Dual-Track</div>
+            <div class="kpi-sub">Worker MVT + Static PD Bootstrap + Screen-Space MSDF</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Draw Calls (Labels + POIs)</div>
+            <div class="kpi-val">&le; 2 Draw Calls</div>
+            <div class="kpi-sub">1 instanced glyph pass + 1 instanced icon pass (GLSL+WGSL)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Steady CPU Budget</div>
+            <div class="kpi-val">~0.15–0.35 ms</div>
+            <div class="kpi-sub">Desktop M5 (&le; 1.2 ms on 4&times; throttled mobile)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Reviewer Confidence</div>
+            <div class="kpi-val">85% / 65%</div>
+            <div class="kpi-sub">85% runtime pipeline; 65% loose GH Pages vs. single-file PMTiles</div>
+          </div>
+        </div>
+
+        <ol>
+          <li>
+            <strong>Keep the two-artifact split, refactored strictly on performance and license boundaries (not tidiness):</strong>
+            <ul>
+              <li><strong><code>foss-earth/gazetteer</code> &rarr; <code>foss-earth/gazetteer-data</code> (<code>gh-pages</code>, Public Domain / Unlicense / CC BY only — zero ODbL):</strong> hosts <code>airports.idx</code> + adaptive runway tiles (live-query-free 0SFS runway resolution), <code>names.idx</code> (instant offline search), and a single ~150–300 KiB global <strong><code>bootstrap.bin</code></strong> (Natural Earth <code>z0–z4</code> countries, admin-1 regions, top ~2,000 cities, and simplified admin-0/admin-1 borders — including full polar coverage for <code>|lat| &gt; 85.05&deg;</code>) fetched once at startup.</li>
+              <li><strong>One unified, Worker-backed Vector Overlay (<code>engine/src/vector/</code> merged with <code>engine/src/terrain/coastline/mvtOcean.ts</code>):</strong> provider-agnostic adapter table (OpenFreeMap/OpenMapTiles default; Protomaps/PMTiles, MapTiler, VersaTiles, Esri/Mapbox via thin adapters) streaming <strong>multi-zoom oblique frustum tiles</strong> (reusing float64 <code>ImageryView</code> + <code>isSphereBelowHorizon</code> from <code>imageryGeometry.ts</code>, <em>not</em> coupling to <code>ImageryResidency</code> or Google 3D Tiles) and decoding <code>place</code>, <code>poi</code>, <code>transportation</code>, <code>transportation_name</code>, <code>building</code>, <strong><code>boundary</code> (<code>admin_level = 2, 4, 6</code>)</strong>, <code>aerodrome_label</code>, <code>mountain_peak</code>, and <code>water_name</code> <strong>off the main thread in a Web Worker</strong> into transferable flat typed arrays.</li>
+            </ul>
+          </li>
+          <li><strong>Placement:</strong> Deterministic, zero-allocation <strong>CPU screen-space collision</strong> over a pre-allocated flat grid + typed-array candidate pool, keyed by <strong>stable semantic feature IDs</strong> (not tile indices), using float64 ECEF&rarr;client projection matching both geometry-Panini and warp-Panini, analytical WGS84 horizon culling, actual <code>worldViewportClientRect()</code>, and <code>coveredWorldClips()</code> UI/toolbar exclusion boxes.</li>
+          <li><strong>Rendering:</strong> <strong>Final-screen-space batched instanced MSDF/SDF glyph + icon renderer</strong> (2 draw calls total; dual GLSL + WGSL shaders; zero 4 MiB canvas uploads; exact CSS-pixel sizing independent of oblique distance; crisp unwarped glyphs under <em>both</em> Panini modes; optional progressive GPU depth-texture point-probe occlusion without CPU readback). Borders (<code>admin_level = 2, 4, 6</code>) render as altitude-LOD ECEF ribbons from the same decoded tiles (<code>bootstrap.bin</code> at <code>z0–z4</code> including poles &rarr; MVT <code>boundary</code> at <code>z5–z12</code>).</li>
+        </ol>
+
+        <h3>Unresolved Assumptions</h3>
+        <ul>
+          <li><strong>Complex-script shaping scope:</strong> Latin/Cyrillic/Greek work cleanly with a static MSDF glyph atlas; CJK/Arabic/Indic shaping requires either an on-demand per-glyph Canvas2D SDF cache or an incremental shelf-packed word-run atlas (see Falsifier F1).</li>
+          <li><strong>Hard 3D terrain/building occlusion requirement in <code>0sfs/fly</code>:</strong> If low-altitude flight requires hard occlusion behind mountains/Google 3D Tiles beyond analytical horizon culling, enable the zero-readback GPU depth-probe / Hi-Z pass described in Section C.4 (Q5) and Falsifier F3.</li>
+          <li><strong>Simultaneous Google Photorealistic 3D Tiles + OSM overlays:</strong> Draping OSM borders/roads over photogrammetry requires terrain/3D-tile height clamping or depth-bias tuning to avoid vertical offset seams.</li>
+        </ul>
+      </section>
+
+      <!-- SECTION B -->
+      <section class="card" id="sec-b">
+        <h2>B. Architecture Comparison Table (Questions 1 &amp; 2)</h2>
+        <p>Notation: <span class="math">N</span> = total global features (10<sup>5</sup>–10<sup>8</sup>), <span class="math">V</span> = visible tiles/cells in view (4–60), <span class="math">K</span> = candidate features in <span class="math">V</span> passing coarse LOD filter (50–2,000), <span class="math">L</span> = displayed labels (0–120), <span class="math">G</span> = rendered glyphs (&approx; 10<span class="math">L</span> &le; 1,200).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="min-width:140px;">Dimension</th>
+                <th style="min-width:170px;">A1: Brute-Force CPU Baseline</th>
+                <th style="min-width:190px;">A2: 2D Vector-Tile / MapLibre Integration</th>
+                <th style="min-width:195px;">A3: Separate Globe Index (S2 / Cube-Sphere) + CPU Placement</th>
+                <th style="min-width:200px;">A4: GPU-Driven Compute Cull &amp; Placement (<code>Rapid Labels</code> SAT) + <code>drawIndirect</code></th>
+                <th style="min-width:190px;">A5: Precomputed Multi-Scale Static Placements</th>
+                <th class="col-rec" style="min-width:230px;">A6 (Recommended): Hybrid Worker Multi-LOD Vector Overlay + Static Gazetteer/Polar Bootstrap + Instanced MSDF</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Offline Preprocessing &amp; Format</strong></td>
+                <td>Single flat binary array (<span class="math">N</span> records: ECEF + rank + name).</td>
+                <td>None for OMT hosts (OpenFreeMap MVT <code>.pbf</code>), or Tippecanoe / Planetiler build.</td>
+                <td>Offline pack into S2 Hilbert or 6-face cube-sphere binary cells; separate pipeline from MVT roads/buildings.</td>
+                <td>Offline spatial cells + GPU-resident SSBO buffers + fixed glyph atlas; needs pre-shaped glyph IDs per label.</td>
+                <td>Offline greedy declutter per zoom/cell at canonical nadir camera; store fixed top-<span class="math">k</span> lists per cell/LOD.</td>
+                <td class="col-rec">Dual: (1) <code>gazetteer</code> packs <code>airports.idx</code>, <code>names.idx</code>, <code>bootstrap.bin</code> (<code>z0–z4</code> PD + poles); (2) Worker decodes standard MVT (<code>boundary</code>, <code>place</code>, <code>poi</code>, <code>road</code>, <code>building</code>) into transferable typed arrays.</td>
+              </tr>
+              <tr>
+                <td><strong>Camera-View Query</strong></td>
+                <td>Scan all <span class="math">N</span> records every update.</td>
+                <td>MapLibre <code>coveringTiles</code> (rectilinear Web Mercator; MapLibre v5 adds globe projection, but owns its own WebGL context).</td>
+                <td>Cube-sphere/S2 frustum + horizon cone intersection; exact polar handling; <strong>zero</strong> sharing with MVT roads/borders.</td>
+                <td>Upload frustum/horizon uniforms; compute shader tests all resident GPU candidates in parallel.</td>
+                <td>Fetch cell list for altitude band; <span class="math">O(1)</span> lookup of pre-decluttered top-<span class="math">k</span> list.</td>
+                <td class="col-rec">Reuse float64 <code>ImageryView</code> + <code>isSphereBelowHorizon</code> budgeted multi-zoom quadtree (near high-z, horizon low-z) + <code>bootstrap.bin</code> for <code>z0–z4</code> &amp; poles (<code>|lat| &gt; 85.05&deg;</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>Oblique / Horizon / Panini Handling</strong></td>
+                <td>Exact float64 ECEF projection + horizon test; trivial Panini projection via <code>paniniProjection</code>.</td>
+                <td><strong>Breaks</strong> on FOSS Earth's custom Panini (geometry &amp; warp), partial viewports, and WebGPU; MapLibre v5 globe is WebGL-only and cannot share Babylon depth.</td>
+                <td>Exact ECEF projection + analytical horizon + Panini projection; naturally handles polar &amp; antimeridian seams.</td>
+                <td>Compute shader must duplicate float64-equivalent RTE + Panini projection in WGSL; <strong>fails on WebGL2</strong> (no compute shaders).</td>
+                <td><strong>Fails badly</strong> in oblique/horizon/Panini views: nadir-decluttered boxes collide under perspective foreshortening and leave empty bands.</td>
+                <td class="col-rec">Float64 RTE projection (<code>anchorPan.ts</code> / <code>paniniProjectionForCamera</code>) + analytical WGS84 horizon culling; multi-zoom frustum loads low-z near horizon, high-z near camera.</td>
+              </tr>
+              <tr>
+                <td><strong>LOD Selection</strong></td>
+                <td>Threshold by rank vs. angular pixel scale.</td>
+                <td>Per-tile zoom + MapLibre style <code>minzoom</code>/<code>maxzoom</code> + <code>symbol-sort-key</code>.</td>
+                <td>Hierarchical cell level chosen by projected solid angle per face/cell.</td>
+                <td>Distance/projected-size threshold in compute shader.</td>
+                <td>Hard-baked per discrete altitude band; noticeable pops on zoom or pitch tilt.</td>
+                <td class="col-rec">Continuous camera-scale rank threshold + mandatory hierarchy quotas (country &rarr; admin-1 &rarr; city &rarr; neighborhood &rarr; POI) + hysteresis fade.</td>
+              </tr>
+              <tr>
+                <td><strong>Collision &amp; Priority</strong></td>
+                <td>Exact greedy 2D AABB sort on CPU.</td>
+                <td>MapLibre <code>CollisionIndex</code> (2D <code>GridIndex</code>, <code>CrossTileSymbolIndex</code>, fade opacity).</td>
+                <td>CPU pre-allocated 2D grid AABB + deterministic lexicographic sort + stable ID hysteresis.</td>
+                <td>Parallel SAT (<code>Rapid Labels</code>) or atomic bitmask grid in compute; <strong>order-dependent race / multi-pass needed</strong> for strict priority without jitter.</td>
+                <td>None at runtime (pre-baked), or requires runtime re-collision anyway for oblique views (defeating precomputation).</td>
+                <td class="col-rec">Zero-alloc CPU flat 2D grid (<code>24&times;24 px</code> cells) + lexicographic rank + stable semantic ID hysteresis + <code>coveredWorldClips()</code> UI mask.</td>
+              </tr>
+              <tr>
+                <td><strong>Rendering Integration</strong></td>
+                <td>DOM or Babylon billboards.</td>
+                <td>Separate WebGL canvas composited over Babylon (2&times; VRAM, 1-frame lag, no depth occlusion, breaks Panini warp &amp; WebGPU).</td>
+                <td>Instanced MSDF/SDF glyph quads in Babylon (2 draw calls).</td>
+                <td>Compute writes instance buffer + <code>drawIndirect</code> args; WebGPU-only (<code>indirect-first-instance</code> lacks Firefox; WebGL2 fallback still required).</td>
+                <td>Instanced MSDF quads or sprites.</td>
+                <td class="col-rec"><strong>2 draw calls total</strong> (1 instanced MSDF/SDF glyph pass + 1 instanced POI icon pass, dual GLSL+WGSL) drawn in final screen space after Panini; borders as batched ECEF ribbons.</td>
+              </tr>
+              <tr>
+                <td><strong>Complexity (Offline / Cam-Update / Per-Frame)</strong></td>
+                <td>Off: <span class="math">O(N)</span><br>Cam: <strong><span class="math">O(N)</span></strong><br>Frame: <span class="math">O(L)</span></td>
+                <td>Off: <span class="math">O(N log N)</span><br>Cam: <span class="math">O(V + K log K + L)</span><br>Frame: <span class="math">O(G)</span> + <strong>2nd WebGL pass</strong></td>
+                <td>Off: <span class="math">O(N log N)</span><br>Cam: <span class="math">O(V + K log K + L)</span><br>Frame: <span class="math">O(G)</span></td>
+                <td>Off: <span class="math">O(N)</span><br>Cam: <span class="math">O(K / W<sub>gpu</sub>)</span> GPU + <span class="math">O(1)</span> CPU<br>Frame: <span class="math">O(G)</span> GPU (<code>drawIndirect</code>)</td>
+                <td>Off: <span class="math">O(N log N)</span><br>Cam: <span class="math">O(V + L)</span> or <span class="math">O(V + K log K)</span><br>Frame: <span class="math">O(G)</span></td>
+                <td class="col-rec">Off: <span class="math">O(N<sub>gaz</sub> log N<sub>gaz</sub>)</span><br>Worker: <span class="math">O(F<sub>tile</sub>)</span> off-thread<br>Cam: <strong><span class="math">O(V + K log K + L)</span></strong><br>Frame: <strong><span class="math">O(G)</span></strong> (2 draw calls, 0 heap alloc)</td>
+              </tr>
+              <tr>
+                <td><strong>Memory &amp; Network</strong></td>
+                <td>Huge startup download (tens–hundreds MB); high RAM.</td>
+                <td>Duplicates tile cache, GL context, textures (~40–90 MB extra RAM) + MapLibre (~250 KB gz).</td>
+                <td>Must host &amp; pay egress for global multi-zoom label+border tiles separately from OpenFreeMap (GBs; exceeds GH Pages 1 GB limit).</td>
+                <td>Streaming candidate SSBOs + glyph metrics SSBOs; same network cost as A3/A6.</td>
+                <td>Bloated storage across multiple pitch/aspect angles; stale on resize.</td>
+                <td class="col-rec">Startup: ~200 KiB (<code>bootstrap.bin</code>) + 335 KiB (<code>airports.idx</code> lazy). Runtime: <strong>0 extra bytes</strong> when OpenFreeMap tiles already fetched (~50–250 KB/tile). RAM: ~8–16 MB LRU.</td>
+              </tr>
+              <tr>
+                <td><strong>Implementation Risk</strong></td>
+                <td><span class="badge b-green">Low</span> (oracle only)</td>
+                <td><span class="badge b-red">High</span> Two competing globe projections, broken Panini, WebGL-only sync bugs.</td>
+                <td><span class="badge b-red">High</span> Must build/host/maintain a second global planet tile pyramid + S2 tooling.</td>
+                <td><span class="badge b-red">Very High</span> Dual WebGPU/WebGL2 paths, GPU Unicode/RTL shaping, atomic jitter.</td>
+                <td><span class="badge b-amber">Medium</span> Fails oblique/Panini quality bar; still needs runtime declutter.</td>
+                <td class="col-rec"><span class="badge b-amber">Medium (bounded)</span> Unifies <code>vector/</code> + <code>mvtOcean.ts</code>; clean Worker boundary, MSDF atlas, multi-zoom selector.</td>
+              </tr>
+              <tr>
+                <td><strong>Licensing Risk</strong></td>
+                <td>High if mixing OSM ODbL + PD in one file.</td>
+                <td>Low at runtime (standard ODbL attribution).</td>
+                <td><strong>High</strong> if packing OSM neighborhoods/borders into static <code>gazetteer-data</code> (ODbL Derivative Database).</td>
+                <td>Same as underlying data source.</td>
+                <td>Same as A3 if OSM baked offline.</td>
+                <td class="col-rec"><span class="badge b-green">Lowest</span> Static <code>gazetteer-data</code> stays 100% PD/Unlicense/CC BY (zero ODbL); runtime overlay shows provider attribution.</td>
+              </tr>
+              <tr>
+                <td><strong>Mobile Suitability</strong></td>
+                <td>Poor (OOM / battery).</td>
+                <td>Poor (2 GPU contexts, high VRAM, thermal throttling).</td>
+                <td>Good runtime if CDN exists; poor startup if coarse index large.</td>
+                <td>Poor today (WebGL2 fallback required on older iOS/Android &amp; Firefox).</td>
+                <td>Good CPU, poor quality on narrow/rotated mobile viewports.</td>
+                <td class="col-rec"><span class="badge b-green">Excellent</span> Off-thread decode eliminates jank; 2 draw calls; &lt;0.3 ms desktop / &lt;1.2 ms 4&times; mobile; identical WebGPU &amp; WebGL2 path.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION C -->
+      <section class="card" id="sec-c">
+        <h2>C. Runtime Dataflow Diagram, Complexity &amp; Deep-Dive Design (Questions 4–7)</h2>
+
+        <h3 id="sec-c1">C.1 Runtime Dataflow Diagram (<code>A6</code> Recommended Architecture)</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 1120 590" width="1120" height="590" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A6 Runtime Dataflow Diagram">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+              <style>
+                .grp { fill: #121a2b; stroke: #2b3a55; stroke-width: 1.5; rx: 12; }
+                .grp-title { fill: #93c5fd; font: 700 12px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+                .box { fill: #1a253b; stroke: #3b4f73; stroke-width: 1.3; rx: 8; }
+                .box-rec { fill: #132a27; stroke: #34d399; stroke-width: 1.5; rx: 8; }
+                .box-title { fill: #f1f5f9; font: 600 12.5px -apple-system, BlinkMacSystemFont, sans-serif; }
+                .box-sub { fill: #9aa9c4; font: 400 11px -apple-system, BlinkMacSystemFont, sans-serif; }
+                .edge { stroke: #60a5fa; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+                .edge-g { stroke: #34d399; stroke-width: 1.8; fill: none; marker-end: url(#arrow-green); }
+                .elbl { fill: #cbd5e1; font: 500 10.5px ui-monospace, Menlo, monospace; }
+              </style>
+            </defs>
+
+            <!-- Offline Build -->
+            <rect class="grp" x="14" y="14" width="330" height="168" />
+            <text class="grp-title" x="28" y="34">1. Offline Build (foss-earth/gazetteer &rarr; gh-pages)</text>
+            <rect class="box" x="28" y="46" width="302" height="40" />
+            <text class="box-title" x="40" y="64">OurAirports (Unlicense) + FAA NASR (PD)</text>
+            <text class="box-sub" x="40" y="79">+ Natural Earth z0–z4 (PD, incl. poles |lat|&gt;85&deg;)</text>
+
+            <rect class="box" x="28" y="106" width="302" height="62" />
+            <text class="box-title" x="40" y="125">Packer (compressed-size band + provenance)</text>
+            <text class="box-sub" x="40" y="142">&rarr; manifest.json, airports.idx, names.idx,</text>
+            <text class="box-sub" x="40" y="157">bootstrap.bin (~200 KiB), adaptive runway tiles</text>
+            <path class="edge" d="M 179 86 L 179 104" />
+
+            <!-- Runtime Static Path -->
+            <rect class="grp" x="374" y="14" width="340" height="168" />
+            <text class="grp-title" x="388" y="34">2. Runtime Static Path (Zero Live API)</text>
+            <rect class="box" x="388" y="46" width="312" height="52" />
+            <text class="box-title" x="400" y="66">0SFS / Engine Runway &amp; Search Lookup</text>
+            <text class="box-sub" x="400" y="83">Lazy fetch airports.idx (~335 KiB gz) + runway tiles</text>
+
+            <rect class="box-rec" x="388" y="114" width="312" height="54" />
+            <text class="box-title" x="400" y="134">Global Coarse Labels &amp; Borders Bootstrap</text>
+            <text class="box-sub" x="400" y="151">Startup fetch bootstrap.bin (z0–z4 + poles |lat|&gt;85&deg;)</text>
+
+            <path class="edge" d="M 330 126 C 355 126, 355 72, 386 72" />
+            <path class="edge-g" d="M 330 142 L 386 142" />
+
+            <!-- Web Worker Pool -->
+            <rect class="grp" x="744" y="14" width="362" height="168" />
+            <text class="grp-title" x="758" y="34">3. Web Worker Pool (Off Main Thread)</text>
+            <rect class="box" x="758" y="46" width="334" height="44" />
+            <text class="box-title" x="770" y="64">Provider Adapter Table (MVT / PMTiles)</text>
+            <text class="box-sub" x="770" y="80">OpenFreeMap (default) &bull; MapTiler &bull; VersaTiles</text>
+
+            <rect class="box-rec" x="758" y="106" width="334" height="62" />
+            <text class="box-title" x="770" y="125">Unified MVT Decoder (shared w/ mvtOcean.ts)</text>
+            <text class="box-sub" x="770" y="141">Extracts place, poi, boundary(2,4,6), road, building</text>
+            <text class="box-sub" x="770" y="156">&rarr; Transferable Flat Typed Arrays + semantic IDs</text>
+            <path class="edge" d="M 925 90 L 925 104" />
+
+            <!-- Main Thread: Camera Update -->
+            <rect class="grp" x="14" y="214" width="1092" height="184" />
+            <text class="grp-title" x="28" y="234">4. Main Thread — Camera / Viewport / Data Change (Throttled, Zero Heap Allocations)</text>
+
+            <rect class="box" x="28" y="250" width="235" height="64" />
+            <text class="box-title" x="40" y="269">Float64 View &amp; UI Mask</text>
+            <text class="box-sub" x="40" y="285">ImageryView + PaniniProjection</text>
+            <text class="box-sub" x="40" y="300">worldViewportClientRect + coveredClips</text>
+
+            <rect class="box" x="288" y="250" width="245" height="64" />
+            <text class="box-title" x="300" y="269">Multi-Zoom Oblique Selector</text>
+            <text class="box-sub" x="300" y="285">Budgeted quadtree (V &le; 48)</text>
+            <text class="box-sub" x="300" y="300">Reuses imageryGeometry horizon math</text>
+
+            <rect class="box" x="558" y="250" width="245" height="64" />
+            <text class="box-title" x="570" y="269">Candidate Pool + Cull &amp; Project</text>
+            <text class="box-sub" x="570" y="285">1. Analytical WGS84 horizon cull</text>
+            <text class="box-sub" x="570" y="300">2. Float64 ECEF&rarr;Client + UI clip</text>
+
+            <rect class="box-rec" x="828" y="250" width="264" height="134" />
+            <text class="box-title" x="840" y="270">Priority Sort + 2D Grid Collision</text>
+            <text class="box-sub" x="840" y="288">&bull; Hierarchy quotas (country&rarr;POI)</text>
+            <text class="box-sub" x="840" y="304">&bull; Semantic ID sticky hysteresis</text>
+            <text class="box-sub" x="840" y="320">&bull; Pre-seeded toolbar exclusion grid</text>
+            <text class="box-sub" x="840" y="336">&bull; Incremental MSDF/SDF glyph cache</text>
+            <text class="box-sub" x="840" y="354">&rarr; Active L &le; 120 labels + M POIs</text>
+            <text class="box-sub" x="840" y="370">O(V + K log K + L) &approx; 0.15–0.35 ms</text>
+
+            <rect class="box" x="28" y="330" width="775" height="54" />
+            <text class="box-title" x="40" y="350">Pre-Allocated Struct-of-Arrays Candidate Pool (Bounded K &le; 1,500; Zero Per-Frame GC)</text>
+            <text class="box-sub" x="40" y="368">Merges bootstrap.bin (z0–z4 + poles) and Worker transferable tile buffers; deduplicates cross-zoom by semantic ID</text>
+
+            <path class="edge" d="M 263 282 L 286 282" />
+            <path class="edge" d="M 533 282 L 556 282" />
+            <path class="edge-g" d="M 803 282 L 826 282" />
+            <path class="edge" d="M 410 250 C 410 198, 700 198, 756 72" />
+            <text class="elbl" x="500" y="202">missing tiles</text>
+            <path class="edge-g" d="M 544 168 L 544 205 L 320 205 L 320 328" />
+            <path class="edge-g" d="M 925 168 L 925 202 L 680 202 L 680 328" />
+            <path class="edge" d="M 680 330 L 680 316" />
+
+            <!-- Per Frame Render -->
+            <rect class="grp" x="14" y="424" width="1092" height="150" />
+            <text class="grp-title" x="28" y="444">5. Per-Frame Render Loop — Unavoidable O(L) CPU (~0.03 ms) + O(G) GPU</text>
+
+            <rect class="box" x="28" y="460" width="320" height="96" />
+            <text class="box-title" x="40" y="480">Batched Border &amp; Road ECEF Ribbons</text>
+            <text class="box-sub" x="40" y="498">&bull; admin_level=2 (Country), 4 (State), 6 (County)</text>
+            <text class="box-sub" x="40" y="514">&bull; Dashed disputed=1; maritime=0 filter</text>
+            <text class="box-sub" x="40" y="530">&bull; Depth-tested w/ terrain; z0–z4 bootstrap &rarr; z5+ MVT</text>
+            <text class="box-sub" x="40" y="546">&bull; &le; 2 batched draw calls</text>
+
+            <rect class="box-rec" x="380" y="460" width="420" height="96" />
+            <text class="box-title" x="392" y="480">Final-Screen-Space Instanced MSDF/SDF Pass</text>
+            <text class="box-sub" x="392" y="498">&bull; Upload dirty instance buffer (~30 KB) on move/fade</text>
+            <text class="box-sub" x="392" y="514">&bull; 1 Draw Call: all L&times;10 glyphs | 1 Draw Call: all M POI icons</text>
+            <text class="box-sub" x="392" y="530">&bull; Dual GLSL + WGSL; exact CSS px; crisp under both Panini modes</text>
+            <text class="box-sub" x="392" y="546">&bull; Optional zero-readback GPU depth-texture point probe</text>
+
+            <rect class="box" x="832" y="460" width="260" height="96" />
+            <text class="box-title" x="844" y="486">Composited Framebuffer</text>
+            <text class="box-sub" x="844" y="505">Drawn after Panini post-process</text>
+            <text class="box-sub" x="844" y="522">Zero group-3 depth-clear conflict</text>
+            <text class="box-sub" x="844" y="539">Identical on WebGPU &amp; WebGL2</text>
+
+            <path class="edge" d="M 188 384 L 188 458" />
+            <path class="edge-g" d="M 960 384 L 960 408 L 590 408 L 590 458" />
+            <path class="edge" d="M 348 508 L 378 508" />
+            <path class="edge-g" d="M 800 508 L 830 508" />
+          </svg>
+        </div>
+
+        <h3 id="sec-c2">C.2 Output-Sensitive Complexity &amp; Rejecting Misleading "O(1)" Claims</h3>
+        <div class="callout warn">
+          <strong>Why "O(1) at runtime" is misleading:</strong> No label system that draws <span class="math">L</span> labels across <span class="math">V</span> visible tiles with screen-space collision is <span class="math">O(1)</span> at runtime. What <em>is</em> <span class="math">O(1)</span> with respect to total gazetteer size <span class="math">N</span> (10<sup>5</sup>–10<sup>8</sup>) is <strong>spatial retrieval independence from <span class="math">N</span></strong>: querying a hierarchical spatial index costs <span class="math">O(V)</span> regardless of planetary <span class="math">N</span>, provided every tile enforces a deterministic per-tile cap <span class="math">C<sub>max</sub></span> sorted by importance offline or in the Worker.
+        </div>
+
+        <ul>
+          <li><strong>No-Label Baseline</strong> <span class="badge b-purple">Measured Benchmark Fact</span> (<code>docs/docs/performance-ledger.md</code>): Raster tiles M5 WebGPU <strong>1.06–1.13 ms/frame</strong> mean (3.9–4.6 ms p95; 4&times; CPU phone drag <strong>3.84–3.95 ms/frame</strong>); full built app F-35B chase <strong>3.39–3.50 ms/frame</strong> WebGPU, <strong>2.67–2.70 ms/frame</strong> WebGL2.</li>
+          <li><strong>Offline / Worker Decode (off main thread):</strong> <span class="math">O(F<sub>tile</sub>)</span> per newly fetched tile (0 ms main-thread block; transferring flat <code>ArrayBuffer</code>s takes &lt;0.05 ms).</li>
+          <li><strong>Per-Camera-Update Selection &amp; Placement:</strong> Tile selection <span class="math">O(V log V)</span> (<span class="math">V &le; 48</span>) + horizon/Panini projection <span class="math">O(K)</span> + priority sort <span class="math">O(K<sub>vis</sub> log K<sub>vis</sub>)</span> (or <span class="math">O(K<sub>vis</sub>)</span> bucketed counting sort) + grid collision <span class="math">O(K<sub>vis</sub> &middot; b)</span> (<span class="math">b &approx; 4–8</span> cells) = <strong><span class="math">O(V + K log K + L)</span></strong>. For <span class="math">K = 800, L = 100</span> on flat typed arrays: <strong>~0.15–0.35 ms</strong> desktop, <strong>~0.6–1.2 ms</strong> 4&times;-throttled mobile (comparable to FOSS Earth's measured 0.209 ms for 8,404 typed-array stars in P-129).</li>
+          <li><strong>Unavoidable Per-Frame Work:</strong> <strong><span class="math">O(L)</span> CPU</strong> (reproject active <span class="math">L &le; 120</span> anchors &amp; interpolate fade alpha every frame so labels stay rigidly locked during smooth motion: ~0.03 ms CPU) + <strong><span class="math">O(G)</span> GPU</strong> across <strong>2 instanced draw calls</strong> (~0.08–0.15 ms GPU).</li>
+          <li><strong>Worst-Case <span class="math">K</span> &amp; Churn Mitigations:</strong>
+            <ol>
+              <li><em>Global view exposing all <span class="math">N</span> records:</em> Served strictly from <code>bootstrap.bin</code> (<code>z0–z4</code>, pre-capped &le; 2,000 global records), keeping <span class="math">K &le; 400</span>.</li>
+              <li><em>Dense megacity (Manhattan 689 KB pbf / Tokyo z14):</em> Worker sorts by deterministic priority before transfer and caps <code>places &le; 48</code>, <code>pois &le; 64</code>, <code>roads &le; 32</code> per tile, hard-bounding <span class="math">K &le; 1,500</span>.</li>
+              <li><em>Rapid orbit/pan churn:</em> Decouple per-frame <span class="math">O(L)</span> anchor reprojection from throttled (~80 ms) full re-layout, paired with semantic-ID sticky hysteresis and 250 ms opacity fades.</li>
+            </ol>
+          </li>
+        </ul>
+
+        <h3 id="sec-c3">C.3 Behavior Across All 12 Required View Cases</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:220px;">View Case</th>
+                <th>Handling in <code>A6</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>1. Full-Globe</strong></td><td>Uses <code>bootstrap.bin</code> (<code>z0–z4</code>, ~200 KiB); zero MVT tile fetches; continents/countries + simplified admin-0 borders; analytical horizon hides back hemisphere.</td></tr>
+              <tr><td><strong>2. Continental</strong></td><td><code>bootstrap.bin</code> + MVT <code>z4–z6</code>; country + admin-1 names &amp; borders (<code>admin_level=2,4</code>) + major capitals/megacities.</td></tr>
+              <tr><td><strong>3. Dense City</strong></td><td>Multi-zoom MVT <code>z12–z14</code>; worker caps per-tile POIs; hierarchy quotas protect city/borough/neighborhood context from being drowned by shops/restaurants.</td></tr>
+              <tr><td><strong>4. Low-Altitude Forward-Looking</strong></td><td>Multi-zoom frustum fetches <code>z13–z14</code> near camera, <code>z9–z11</code> midground, <code>z5–z7</code> near horizon; horizon-fraction decay suppresses distant low-tier POIs.</td></tr>
+              <tr><td><strong>5. High-Obliquity</strong></td><td>Screen-space MSDF quads keep exact CSS-pixel height regardless of depth; collision boxes match rendered pixels 1:1 (fixing <code>vectorOverlay.ts</code>'s broken single-scalar <code>mpp</code>).</td></tr>
+              <tr><td><strong>6. Horizon</strong></td><td>Analytical WGS84 horizon culling (<code>isBelowHorizon</code>) + grazing cutoff eliminates horizon pop-in and through-planet bleed.</td></tr>
+              <tr><td><strong>7. Antimeridian (&plusmn;180&deg;)</strong></td><td>Tile X wraps modulo 2<sup>z</sup>; all 3D anchors &amp; border vertices live in continuous ECEF (zero longitude-wrap seam).</td></tr>
+              <tr><td><strong>8. Polar (|lat| &gt; 85.0511&deg;)</strong></td><td>Web Mercator MVT ends at &plusmn;85.0511&deg;. <code>bootstrap.bin</code> stores exact geodetic/ECEF coords including polar stations (e.g., McMurdo, South Pole <code>NZSP</code>, Svalbard) so polar labels &amp; borders never vanish.</td></tr>
+              <tr><td><strong>9. Panini (Geometry &amp; Warp)</strong></td><td>Project ECEF anchor via <code>paniniProjectionForCamera()</code> into final CSS pixels, then draw unwarped screen-space MSDF quads <strong>after</strong> Panini post-process. Text stays straight, upright, and crisp in <em>both</em> modes.</td></tr>
+              <tr><td><strong>10. Narrow / Partial Viewport</strong></td><td>Reads active canvas sub-rect via <code>worldViewportClientRect()</code> and scales <span class="math">L<sub>max</sub></span> proportionally to unobstructed CSS area (<code>clamp(floor(area / 14000), 12, 120)</code>).</td></tr>
+              <tr><td><strong>11. Rapid Orbit</strong></td><td>Per-frame <span class="math">O(L)</span> reprojection keeps placed labels locked to ground; full declutter throttled (~80 ms) with sticky ID bonus prevents strobe/flicker.</td></tr>
+              <tr><td><strong>12. Zoom Transition</strong></td><td>Parent/child tiles cross-retain during fetch; semantic feature IDs deduplicate across zoom levels so cities never double-render or flicker.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="sec-c4">C.4 Direct Answers to Core Architectural Questions (Q4–Q7)</h3>
+
+        <h4>Q4: Reusing Terrain/Imagery Tile Hierarchy vs. Separate S2 / Cube-Sphere / 3D Index</h4>
+        <ul>
+          <li><strong>Reuse the <em>math</em>, NOT the <em>residency or coupling</em>:</strong> Never couple place labels to <code>createRasterTilesRuntime</code> or Google 3D Tiles residency (imagery may be suspended, replaced by Google 3D Tiles which expose opaque ECEF bounding volumes and prohibit data extraction, or operate at different zooms). Reuse FOSS Earth's float64 view/horizon math (<code>imageryView.ts</code>, <code>imageryGeometry.ts</code>) to drive an independent multi-zoom Web Mercator selector (<code>z0–z14</code>).</li>
+          <li><strong>Honest S2 / Cube-Sphere Tradeoff:</strong> S2/Cube-Sphere wins mathematically (area distortion ~2.1&times; vs. Mercator's sec<sup>2</sup>&phi; &rarr; &infin;, native poles, 64-bit Hilbert locality), <strong>but loses operationally</strong> for FOSS Earth's vector overlay: indexing labels/roads/borders in S2 forfeits zero-cost OpenFreeMap/OpenMapTiles compatibility and forces self-hosting a multi-tens-of-GB planetary tile pyramid (impossible under GitHub Pages' 1 GB / 100 GB/month limits). Pairing Web Mercator MVT with a 200 KiB raw-ECEF <code>bootstrap.bin</code> captures polar coverage without running a parallel planetary CDN.</li>
+        </ul>
+
+        <h4>Q5: CPU Screen-Space Collision vs. GPU-Driven / Hybrid Alternative</h4>
+        <ul>
+          <li><strong>Why CPU collision wins today:</strong> With worker-bounded <span class="math">K &le; 1,500</span> and a pre-allocated flat CSS-pixel grid, deterministic greedy priority placement runs in <strong>0.15–0.35 ms</strong> desktop / <strong>&lt;1.2 ms</strong> 4&times; mobile, needs zero GPU&rarr;CPU readback, integrates cleanly with DOM UI exclusion boxes (<code>coveredWorldClips()</code>), guarantees strict priority without atomic race jitter, and works identically on <strong>WebGPU and WebGL2</strong>.</li>
+          <li><strong>Strongest Zero-Readback GPU Hybrid (Progressive Enhancement for Terrain/3D-Tile Occlusion):</strong>
+            <ol>
+              <li>CPU uploads <span class="math">L &le; 120</span> placed label anchors (<code>ecef_rte, screen_xy, clip_depth</code>) into a 4 KB buffer.</li>
+              <li><strong>GPU Vertex Stage (works on WebGPU &amp; WebGL2)</strong> — or a 1-workgroup WebGPU compute pass — samples the scene depth texture (or Hi-Z mip) at 1–3 points around the anchor (handling WebGPU reversed-Z <code>0..1</code> vs. WebGL <code>-1..1</code>).</li>
+              <li>Occluded labels smoothly attenuate alpha purely on the GPU — <strong>zero CPU readback, zero pipeline stall</strong>.</li>
+            </ol>
+          </li>
+        </ul>
+
+        <h4>Q6: Glyph-Atlas Renderer vs. Alternatives</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Renderer Path</th>
+                <th>Panini (Geometry &amp; Warp)</th>
+                <th>Depth Occlusion</th>
+                <th>CSS-Pixel Sizing</th>
+                <th>WebGPU &amp; WebGL2</th>
+                <th>Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="col-rec">
+                <td><strong>Final-Screen-Space Instanced MSDF/SDF Glyph Atlas</strong></td>
+                <td><strong>Perfect</strong> in both modes (project anchor via Panini math, draw unwarped quads after warp).</td>
+                <td>Analytical horizon + optional GPU depth sample (no readback).</td>
+                <td><strong>Exact 1:1</strong> CSS px at any oblique angle/DPR.</td>
+                <td><strong>1–2 draw calls</strong>, dual GLSL+WGSL, zero 4 MB uploads.</td>
+                <td><span class="badge b-green">Recommended</span> Static Latin MSDF + on-demand Canvas2D SDF shelf for CJK/rare scripts.</td>
+              </tr>
+              <tr>
+                <td><strong>World-Space Billboards</strong></td>
+                <td>Stretched under warp-Panini; geometry-Panini needs manual shader hook.</td>
+                <td>Native depth test unless group-3 clears depth.</td>
+                <td>Broken if using single <code>mpp</code>; texel shimmer.</td>
+                <td>OK, but depth-fights terrain/3D Tiles.</td>
+                <td><span class="badge b-red">Reject</span> for text.</td>
+              </tr>
+              <tr>
+                <td><strong>Babylon <code>SpriteManager</code> (current 128&times;128 whole-word)</strong></td>
+                <td><code>displaceSprites</code> works for geometry-Panini only; distorted in warp-Panini.</td>
+                <td>Broken by group-3 depth clear.</td>
+                <td>Squashed to 100 px width; blurs on HiDPI; 64-label cap.</td>
+                <td><strong>4 MiB full upload</strong> every relayout.</td>
+                <td><span class="badge b-red">Reject</span> Current bottleneck.</td>
+              </tr>
+              <tr>
+                <td><strong>MapLibre GL JS Reuse</strong></td>
+                <td>Incompatible with FOSS Earth Panini &amp; Babylon camera.</td>
+                <td>None against Babylon terrain/3D Tiles.</td>
+                <td>Exact in 2D; projection mismatch on globe.</td>
+                <td><strong>WebGL-only</strong>; doubles VRAM &amp; bundle.</td>
+                <td><span class="badge b-red">Reject</span></td>
+              </tr>
+              <tr>
+                <td><strong>DOM Overlays (<code>&lt;div&gt;</code>)</strong></td>
+                <td>Exact via <code>paniniProjectionForCamera</code>; native HarfBuzz/CJK/RTL.</td>
+                <td>Analytical horizon only (no GPU depth).</td>
+                <td>Exact CSS pixels.</td>
+                <td>No shaders, but 80–120 moving DOM nodes at 120 Hz add 1.5–4 ms layout/composite &amp; 1-frame canvas lag.</td>
+                <td><span class="badge b-amber">HUD Only</span> (&le;15 pins / screen-reader mirror).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Q7: Deterministic Rank Policy, Hierarchy Transitions, Borders &amp; Toolbar/Viewport Exclusion</h4>
+        <ul>
+          <li><strong>Tiered Lexicographic Priority <code>(tier, classWeight, rankNorm, popLog, semanticIdHash)</code> + Mandatory Hierarchy Quotas:</strong>
+            <ul>
+              <li><em>Global / Continental (<code>z0–z5</code>):</em> Continents/Oceans (10%), Countries (45%), Admin-1 (20%), Top Megacities/Capitals (25%). Borders: <code>admin_level=2</code> solid (1.5 px), <code>admin_level=4</code> fading in at <code>z4+</code> (0.9 px).</li>
+              <li><em>Regional (<code>z6–z9</code>):</em> Countries (<strong>15% protected min</strong>), Admin-1 (20%), Cities/Towns (50%), Peaks/Airports/Water (15%). Borders: <code>admin_level=2, 4</code> + <code>admin_level=6</code> (counties) fading in at <code>z8+</code>.</li>
+              <li><em>Metro / City (<code>z10–z12</code>):</em> Admin-1/City anchor (<strong>20% protected</strong>), Suburbs/Neighborhoods (45%), Landmarks/Airports/Parks (20%), Major Roads (15%). Borders: <code>admin_level=2, 4, 6</code> hairline.</li>
+              <li><em>Street / Low-Altitude (<code>z13–z14+</code>):</em> Neighborhood anchor (<strong>15% protected</strong>), POIs/Landmarks (45%), Road Shields/Names (40%).</li>
+            </ul>
+          </li>
+          <li><strong>Stability &amp; Anti-Swap Hysteresis:</strong> Zoom-invariant semantic IDs (OSM/Wikidata ID or <code>${class}:${quantizedLatLon(1e-3)}:${normName}</code>), +0.15 tier-local sticky bonus (never overriding a higher tier), 250 ms enter / 200 ms exit opacity ramp, and horizon-fraction attenuation on low-tier POIs only.</li>
+          <li><strong>Toolbar &amp; Partial Viewport Exclusion:</strong> Read <code>worldViewportClientRect()</code> inset by safe margin (12 px H / 10 px V), read all live UI exclusion boxes from <code>coveredWorldClips()</code> (<code>[data-occlude-world]</code>, <code>#app-log</code>, <code>.hud-bar :is(.hud-chip, .hud-circle-button)</code>), and <strong>pre-seed the 2D collision grid</strong> with those rects before inserting any label.</li>
+        </ul>
+      </section>
+
+      <!-- SECTION D -->
+      <section class="card" id="sec-d">
+        <h2>D. Findings from FOSS Earth Source Inspection (Questions 3 &amp; 8)</h2>
+
+        <h3 id="sec-d1">D.1 Existing Modules to Reuse (Without Coupling to Raster/Google Internals)</h3>
+        <ul>
+          <li><strong>Float64 View &amp; Horizon Math:</strong> <code>engine/src/babylon/imagery/imageryView.ts:14-48</code> (float64 VP + WebGPU/WebGL depth detection) &amp; <code>engine/src/terrain/imagery/imageryGeometry.ts:342</code> (<code>isBelowHorizon</code>, <code>isSphereBelowHorizon</code>) + budgeted quadtree logic in <code>engine/src/terrain/imagery/imagerySelector.ts</code>.</li>
+          <li><strong>Float64 Anchor Projection:</strong> <code>engine/src/babylon/anchorPan.ts:86-90, 205-227</code> (avoids Babylon's float32 <code>Vector3.Project</code> ~0.5 px jitter at ECEF radius 6.37&times;10<sup>6</sup> m).</li>
+          <li><strong>Partial Viewport &amp; UI Occlusion:</strong> <code>engine/src/babylon/worldViewport.ts</code> (<code>worldViewportClientRect</code>) &amp; <code>engine/src/babylon/uiOcclusion.ts:55-102</code> (<code>coveredWorldClips</code>).</li>
+          <li><strong>Panini Projection Contract:</strong> <code>renderer/src/babylon/paniniGeometry.ts</code> (<code>PANINI_VERTEX_GLSL</code>, <code>PANINI_VERTEX_WGSL</code>, <code>paniniVertexUniforms</code>) &amp; <code>paniniProjectionForCamera()</code> in <code>engine/src/babylon/createGlobeRuntime.ts:2625-2628</code>.</li>
+          <li><strong>Existing MVT + TileJSON Pipeline:</strong> <code>engine/src/vector/mvt.ts</code> &amp; <code>tilejson.ts</code> — unify with <code>engine/src/terrain/coastline/mvtOcean.ts</code> &amp; <code>coastlineStore.ts:56-60</code> so OpenFreeMap TileJSON discovery and protobuf decoding exist once.</li>
+          <li><strong>Layer &amp; POI Contracts:</strong> <code>engine/src/layers/types.ts</code> &amp; <code>engine/src/layers/poiTracking.ts</code>.</li>
+        </ul>
+
+        <h3 id="sec-d2">D.2 Source-Verified Traps &amp; Bugs in the Current Checkout <span class="badge b-blue">Observed Source Fact</span></h3>
+        <div class="trap-list">
+          <div class="trap-item">
+            <strong class="trap-title">1. Rendering Group 3 Depth-Clear Collision &amp; Lifecycle Trap</strong>
+            <code>engine/src/babylon/vector/vectorOverlay.ts:84, 466-469, 693-697</code> uses <code>SYMBOL_GROUP = 3</code> with <code>setRenderingAutoClearDepthStencil(3, true, true, false)</code>. <code>engine/src/sprites/deviceLocationMarker.ts:17-19, 143</code> also claims <code>MARKER_RENDERING_GROUP = 3</code> (<em>"Nothing else renders here"</em>) and calls <code>setRenderingAutoClearDepthStencil(3, false, ...)</code> on dispose — breaking vector label depth clear. <code>sky/src/babylon/createSunLensFlare.ts:144</code> also uses group 3.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">2. Missing Globe / Horizon Occlusion</strong>
+            <code>vectorOverlay.ts:495</code> projects anchors without calling <code>facesCamera()</code> (<code>tileMath.ts:95</code>) or <code>isBelowHorizon()</code>. Combined with group-3 depth clear, labels behind the planet/horizon draw on top of the globe.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">3. Whole-Word 128&times;128 Canvas Atlas + 4 MiB Re-Upload + 64-Label Cap</strong>
+            <code>vectorOverlay.ts:22-24, 591, 639-680</code> packs whole words into an 8&times;8 grid of 128&times;128 cells (<code>LABEL_CAPACITY = 64</code>), squashes names into <code>maxWidth = 100 px</code>, and uploads the entire 1024&times;1024 RGBA texture (4 MiB) via <code>labelTexture.update(false)</code> every layout.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">4. Physical Pixels Passed as CSS Pixels &amp; Ignored Partial Viewports / Toolbar</strong>
+            <code>createGlobeRuntime.ts:2410</code> passes <code>renderer.engine.getRenderWidth()</code> (physical buffer, not CSS pixels or partial <code>camera.viewport</code>) into <code>VectorView.viewportWidthPx</code>. <code>vectorOverlay.ts:477</code> uses raw <code>canvas.getBoundingClientRect()</code>, ignoring <code>worldViewportClientRect()</code> and <code>coveredWorldClips()</code>.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">5. Broken Oblique Billboard Sizing</strong>
+            <code>vectorOverlay.ts:781, 848</code> applies one scalar <code>metersPerPixel(view)</code> (at orbit target distance) to all labels, making near-camera labels huge and horizon labels tiny while disagreeing with <code>declutter()</code> screen boxes.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">6. Pre-Cull Truncation &amp; Unstable Candidate IDs</strong>
+            <code>vectorOverlay.ts:491</code> truncates <code>candidates.length = 360</code> <em>before</em> frustum culling (off-screen high-rank records can starve all visible labels, triggering fallback piling at <code>x = 0, y = i * 48</code>). Candidate IDs embed <code>${tileKey}:${i}</code>, defeating <code>sticky</code> hysteresis (<code>L160, 547-548</code>) across zoom/tile boundaries.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">7. Single-Zoom Rectilinear Vector Tile Selector</strong>
+            <code>engine/src/vector/tileMath.ts:259-288</code> picks one integer zoom for the entire view, casts 5&times;7 rays with cutoff <code>hit.distance &gt; tileMeters * 8</code>, ignores Panini's widened FOV, and cannot fetch multi-zoom oblique pyramids.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">8. Per-POI Babylon <code>Mesh</code> &amp; Per-Frame <code>updateVerticesData</code></strong>
+            <code>vectorOverlay.ts:740, 795-800</code> creates one <code>Mesh</code> (draw call) per visible POI and mutates vertex buffers on camera movement.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">9. Main-Thread MVT Decode Stall &amp; Duplicate Decoder</strong>
+            <code>docs/docs/proposals/openfreemap-vector-layers.md:80</code> measured <strong>29 ms</strong> main-thread decode for one Minneapolis z14 tile (245 KB pbf; Manhattan is 689 KB pbf &approx; 70–85 ms stall), while <code>coastlineStore.ts:56-60</code> duplicates OpenFreeMap TileJSON + MVT parsing.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">10. Missing <code>boundary</code> &amp; Key Label Layers</strong>
+            Live <a href="https://tiles.openfreemap.org/planet" target="_blank" rel="noopener"><code>https://tiles.openfreemap.org/planet</code></a> (TileJSON 3.0.0, verified 2026-12-06 UTC) already serves <code>boundary</code> (<code>z0–14</code>, <code>admin_level</code>, <code>adm0_l</code>, <code>adm0_r</code>, <code>maritime</code>, <code>disputed</code>), <code>aerodrome_label</code>, <code>mountain_peak</code>, <code>park</code>, and <code>water_name</code>. Yet <code>engine/src/vector/openMapTiles.ts:38</code> <code>WANTED</code> omits all of them.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">11. Dual GLSL+WGSL, Panini Plugin &amp; Device-Loss Traps</strong>
+            GLSL-only shaders on WebGPU pull 2.6 MiB of <code>glslang</code> + <code>twgsl</code> (<code>uiOcclusion.ts:24-25</code>). <code>PaniniGeometryPlugin</code> auto-attaches only to <code>StandardMaterial</code>/<code>PBR*</code> (<code>paniniGeometry.ts:32</code>), not <code>ShaderMaterial</code>; <code>displaceSprites</code> (<code>L246-276</code>) fails under warp-Panini. <code>createGlobeRuntime.ts:2422</code> calls <code>vectorOverlay.invalidate()</code> on <code>onDeviceLost</code> without disposing <code>materials</code> (<code>vectorOverlay.ts:149</code>) or rebuilding on <code>onDeviceRestored</code>.
+          </div>
+          <div class="trap-item">
+            <strong class="trap-title">12. Gazetteer Pack vs. Proposal Discrepancies &amp; Remaining Live API Calls</strong>
+            <code>gazetteer/src/pack.ts:8-9, 58-59, 82</code> measures <strong>uncompressed</strong> <code>bytes.length</code> (8–128 KiB), contradicting proposal &sect;4.7's "16–64 KiB compressed" claim. <code>manifest.json</code> omits source URLs, dates, licenses, hashes, and the tile-existence list. <code>engine/src/location/provider/searchAirports.ts:102-120</code> still calls Overpass and FreeAirportDB on <code>migrate-g-ai-3d-ui</code>.
+          </div>
+        </div>
+
+        <h3 id="sec-d3">D.3 Verification of Proposal Data, Hosting &amp; Licensing Claims (Question 8)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:210px;">Claim / Asset</th>
+                <th>Observed Fact &amp; Verification</th>
+                <th style="width:270px;">Verdict &amp; Risk</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Sibling GH Pages repo (<code>foss-earth/gazetteer-data</code>)</strong></td>
+                <td><code>foss-earth.github.io/scripts/deploy.mjs:22, 69-74</code>: <code>KEPT = ['.gitignore', 'eac-prototype', 'examples']</code>; every app deploy runs <code>git read-tree --empty</code> and wipes everything else.</td>
+                <td><span class="badge b-green">Verified Necessary</span> Prevents app deploys from wiping static tiles.</td>
+              </tr>
+              <tr>
+                <td><strong>Live GitHub Pages Headers</strong> (checked 2026-12-06 UTC)</td>
+                <td><code>HTTP/2 200</code>, <code>access-control-allow-origin: *</code>, <code>cache-control: max-age=600</code>, <code>content-encoding: gzip</code> on <code>.bin</code> (25,178 B &rarr; 16,085 B, 36%) and <code>.idx</code> (494,351 B &rarr; 334,872 B, 32%).</td>
+                <td><span class="badge b-amber">Pass &le;10 MB / Fail at GB Scale</span> <code>max-age=600</code> prevents immutable caching; GH Pages enforces 1 GB site / 100 GB/mo soft limits.</td>
+              </tr>
+              <tr>
+                <td><strong>16–64 KiB compressed tile band</strong></td>
+                <td><code>pack.ts</code> currently measures <strong>8–128 KiB uncompressed</strong> (~6–85 KiB gzipped). 16–64 KiB gzipped is well-tuned for HTTP/2 over Fastly CDN.</td>
+                <td><span class="badge b-amber">Fix Packer</span> Measure gzipped bytes and emit tile presence + SHA-256 provenance in <code>manifest.json</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>OurAirports</strong></td>
+                <td>Raw <code>LICENSE</code> in <code>davidmegginson/ourairports-data</code> = <strong>The Unlicense</strong> (public domain; zero share-alike).</td>
+                <td><span class="badge b-green">Clean</span> Safe for static <code>gazetteer-data</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>FAA NASR</strong></td>
+                <td>US Federal Government work, public domain in US (<code>17 U.S.C. &sect; 105</code>).</td>
+                <td><span class="badge b-green">Clean</span> Safe for static <code>gazetteer-data</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Natural Earth</strong></td>
+                <td><strong>Public Domain</strong> (unrestricted commercial/derivative use; optional credit; includes Washington Post release).</td>
+                <td><span class="badge b-green">Clean</span> Ideal for <code>bootstrap.bin</code> (<code>z0–z4</code> + poles).</td>
+              </tr>
+              <tr>
+                <td><strong>GeoNames</strong></td>
+                <td><strong>CC BY 4.0</strong> (attribution required; no share-alike).</td>
+                <td><span class="badge b-green">Clean w/ Attribution</span> Credit in manifest + UI.</td>
+              </tr>
+              <tr>
+                <td><strong>What FAILS if neighborhoods come from OpenStreetMap (ODbL 1.0)</strong></td>
+                <td>Under ODbL 1.0 &sect;4.4 &amp; &sect;4.6 and OSMF Collective Database / Produced Work guidelines: a downloadable binary gazetteer tile (<code>v1/tiles/...</code> or <code>names.idx</code>) is a <strong>Database</strong> (not a Produced Work). Mixing OSM neighborhoods into the same table/tile schema alongside Natural Earth / GeoNames / OurAirports creates an ODbL <strong>Derivative Database</strong>, triggering share-alike over the entire merged database.</td>
+                <td><span class="badge b-red">Reject OSM in gazetteer-data</span> Render neighborhoods from the runtime vector overlay (standard ODbL attribution), or use only permissive sources (e.g. Overture <strong>Places</strong> CDLA-Permissive-2.0 — <em>not</em> Overture Divisions/Base/Buildings, which are ODbL 1.0).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION E -->
+      <section class="card" id="sec-e">
+        <h2>E. Primary-Source Research Links</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th style="width:125px;">Date / Version</th>
+                <th style="width:165px;">Epistemic Class</th>
+                <th>Claim Supported</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><a href="https://github.com/maplibre/maplibre-gl-js/releases/tag/v5.0.0" target="_blank" rel="noopener">MapLibre GL JS v5.0 Release</a> &amp; <a href="https://github.com/maplibre/maplibre-gl-js/tree/main/src/symbol" target="_blank" rel="noopener"><code>src/symbol/</code></a></td>
+                <td>Jan 2025 / v5.x</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Uses 2D <code>GridIndex</code> (<code>CollisionIndex</code>) + <code>CrossTileSymbolIndex</code> + opacity fade; added globe projection in v5, but remains WebGL-only with its own camera/context.</td>
+              </tr>
+              <tr>
+                <td><a href="https://cesium.com/learn/cesiumjs/ref-doc/Label.html" target="_blank" rel="noopener">CesiumJS <code>Label</code> &amp; <code>LabelCollection</code> API</a></td>
+                <td>2025–2026 / 1.x</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Batches glyph-atlas labels via <code>LabelCollection</code>; relies on <code>disableDepthTestDistance</code>, <code>eyeOffset</code>, <code>distanceDisplayCondition</code>, <code>scaleByDistance</code>.</td>
+              </tr>
+              <tr>
+                <td><a href="https://developers.google.com/maps/documentation/javascript/reference/advanced-markers#CollisionBehavior" target="_blank" rel="noopener">Google Maps JS API — <code>CollisionBehavior</code></a></td>
+                <td>2025–2026</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Public API exposes <code>REQUIRED</code>, <code>REQUIRED_AND_HIDES_OPTIONAL</code>, <code>OPTIONAL_AND_HIDES_LOWER_PRIORITY</code>. <strong>Google's proprietary basemap label internals are NOT publicly documented.</strong></td>
+              </tr>
+              <tr>
+                <td><a href="https://s2geometry.io/devguide/s2cell_hierarchy.html" target="_blank" rel="noopener">Google S2 Geometry Library</a></td>
+                <td>Official Docs</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>6-face quadratic cube + Hilbert curve 64-bit <code>S2CellId</code>; area distortion ~2.1&times;; native poles.</td>
+              </tr>
+              <tr>
+                <td><a href="https://arxiv.org/abs/astro-ph/0409513" target="_blank" rel="noopener">HEALPix — G&oacute;rski et al., ApJ 622:759</a></td>
+                <td>2005</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Exact equal-area spherical pixelization (<code>RING</code>/<code>NESTED</code>/<code>NUNIQ</code>), non-aligned with Web Mercator MVT ecosystems.</td>
+              </tr>
+              <tr>
+                <td><a href="https://www.skyserver.org/htm/" target="_blank" rel="noopener">HTM — Kunszt, Szalay &amp; Thakar</a></td>
+                <td>2001–2007</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>8-face octahedral spherical triangles ("trixels"), native poles, non-standard in web-map CDNs.</td>
+              </tr>
+              <tr>
+                <td><a href="https://doi.org/10.1109/TVCG.2021.3114854" target="_blank" rel="noopener">Pavlovec &amp; &Ccaron;mol&iacute;k, <em>Rapid Labels</em>, IEEE TVCG 28(1)</a></td>
+                <td>2022</td>
+                <td><span class="badge b-purple">Measured Benchmark Fact</span></td>
+                <td>GPU Summed Area Table (SAT) gives <span class="math">O(1)</span> overlap checks per candidate on GPU, motivating A4 while revealing strict-priority tradeoffs for small <span class="math">K</span>.</td>
+              </tr>
+              <tr>
+                <td><a href="https://doi.org/10.1007/978-3-642-29793-9_2" target="_blank" rel="noopener">Vaaraniemi et al., 3D GeoInfo</a> &amp; <a href="https://doi.org/10.1109/TVCG.2008.152" target="_blank" rel="noopener">Luboschik et al., TVCG</a></td>
+                <td>2008 / 2012</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Depth-aware 3D navigation label visibility, halo legibility, and screen-space collision patterns for oblique cameras.</td>
+              </tr>
+              <tr>
+                <td><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">W3C WebGPU Spec</a> &amp; <a href="https://caniuse.com/webgpu" target="_blank" rel="noopener">WebGPU Browser Support</a></td>
+                <td>2025–2026</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td><code>drawIndirect</code> widely supported (~89%), but <code>indirect-first-instance</code> lacks Firefox and WebGL2 mobile targets remain mandatory.</td>
+              </tr>
+              <tr>
+                <td><a href="https://tiles.openfreemap.org/planet" target="_blank" rel="noopener">OpenFreeMap TileJSON 3.0.0</a></td>
+                <td>2026-12-06 UTC</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Serves <code>boundary</code> (<code>z0–14</code>, <code>admin_level</code>, <code>maritime</code>, <code>disputed</code>), <code>place</code>, <code>poi</code>, <code>transportation</code>, <code>building</code>, <code>aerodrome_label</code>, <code>mountain_peak</code>, <code>park</code>, <code>water_name</code>.</td>
+              </tr>
+              <tr>
+                <td><a href="https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/LICENSE" target="_blank" rel="noopener">OurAirports LICENSE</a></td>
+                <td>2026-12-06 UTC</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Exact license text is <strong>The Unlicense</strong> (public domain).</td>
+              </tr>
+              <tr>
+                <td><a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">Natural Earth Terms of Use</a> &amp; <a href="https://www.geonames.org/export/" target="_blank" rel="noopener">GeoNames Export</a></td>
+                <td>Official Policy</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Natural Earth = Public Domain; GeoNames = CC BY 4.0.</td>
+              </tr>
+              <tr>
+                <td><a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">OSMF ODbL 1.0</a> &amp; <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps Licensing</a></td>
+                <td>2025–2026</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>ODbL &sect;4.6 share-alike on Derivative Databases; Overture Places = CDLA-Permissive-2.0 while Divisions/Base/Buildings/Transportation = ODbL 1.0.</td>
+              </tr>
+              <tr>
+                <td><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits" target="_blank" rel="noopener">GitHub Pages Limits</a></td>
+                <td>Official Docs</td>
+                <td><span class="badge b-blue">Observed Source Fact</span></td>
+                <td>Soft limits: 1 GB published site size, 100 GB/month bandwidth, 10 builds/hour.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION F -->
+      <section class="card" id="sec-f">
+        <h2>F. Decisive Benchmark &amp; Prototype Plan (Question 9)</h2>
+        <p><strong>Objective:</strong> Empirically distinguish <strong><code>A6</code> (Worker Multi-LOD OpenFreeMap/OMT Vector Overlay + <code>bootstrap.bin</code> + Screen-Space Instanced MSDF)</strong> vs. <strong><code>A3-PMTiles</code> (Separate Single-Archive Cube-Sphere/PMTiles Static Index + Screen-Space Instanced MSDF)</strong>, plus measure optional <strong>GPU Depth-Probe Occlusion (<code>A6+Depth</code>)</strong> incrementally over the <strong>No-Label Baseline</strong>.</p>
+
+        <ul>
+          <li><strong>Datasets:</strong> Natural Earth 1:10m/1:50m (<code>bootstrap.bin</code>); OpenFreeMap <code>z0–z14</code> over Manhattan/NYC (689 KB pbf tile stress), Tokyo (CJK glyph stress), London/English Channel (dense admin + maritime borders), Zurich <code>LSZH</code> &rarr; Alps (mountain terrain occlusion), and Anchorage/Svalbard/McMurdo <code>NZSP</code> (antimeridian + polar).</li>
+          <li><strong>Devices &amp; Backends:</strong> Apple M-series laptop (WebGPU &amp; WebGL2, matching <code>performance-ledger.md</code> baselines); 4&times; CPU-throttled Chromium + mid-tier iOS Safari &amp; Android Chrome at DPR 2–3 and narrow split-screen (<code>420&times;640</code> CSS px) with HUD visible.</li>
+          <li><strong>Camera Trajectories (Warm &amp; Cold Cache):</strong> Scripted deterministic trajectories covering all 12 cases (full-globe, continental, Manhattan z14 orbit, Alps 500 m AGL 75&deg; oblique, 30 km horizon graze, antimeridian, South Pole <code>NZSP</code>, Panini geometry, Panini warp, 40% partial viewport + HUD, rapid 180&deg;/s orbit, smooth <code>z2 &rarr; z14</code> dive).</li>
+          <li><strong>Correctness Oracle:</strong> Offline <code>A1</code> untruncated float64 brute-force scan with exact greedy priority + <code>coveredWorldClips()</code> + analytical horizon test on sampled keyframes. Assert <strong>0</strong> toolbar intrusions, <strong>0</strong> behind-horizon leaks, <strong>0</strong> pixel overlaps, <strong>0</strong> cross-tile duplicates, and <strong>&ge;95% top-20 priority recall</strong>.</li>
+        </ul>
+
+        <h3>Baseline-Derived Pass/Fail Thresholds</h3>
+        <p>Derived from FOSS Earth's measured <code>docs/docs/performance-ledger.md</code> baselines (1.06–1.13 ms raster M5, 3.39–3.50 ms full app M5, 3.84–3.95 ms 4&times; CPU phone drag):</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Pass Threshold (Incremental over No-Label Baseline)</th>
+                <th>Rationale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Main-thread CPU (steady orbit/pan, M5)</strong></td><td><strong>&le; +0.40 ms mean / &le; +1.0 ms p95</strong></td><td>Keeps label + border overhead &le;12% of the 3.5 ms full-app frame budget.</td></tr>
+              <tr><td><strong>Main-thread CPU (4&times; CPU mobile drag)</strong></td><td><strong>&le; +1.20 ms mean / &le; +2.5 ms p95</strong></td><td>Prevents exceeding 16.6 ms on mid-tier phones where base raster drag is 3.9 ms.</td></tr>
+              <tr><td><strong>Max Single-Frame Spike (cold tile arrival)</strong></td><td><strong>&le; 4.0 ms</strong> (zero &gt;8 ms stalls)</td><td>Proves Worker decode eliminates the measured <strong>29–85 ms</strong> main-thread MVT stall.</td></tr>
+              <tr><td><strong>GPU Time &amp; Draw Calls</strong></td><td><strong>&le; 2 draw calls</strong> (labels+POIs) + <strong>&le; 2 border draw calls</strong>; <strong>&le; +0.35 ms GPU</strong></td><td>Eliminates per-POI meshes and 4 MiB canvas uploads.</td></tr>
+              <tr><td><strong>Per-Frame JS Allocations (steady pan)</strong></td><td><strong>&le; 4 KB/frame</strong> (zero GC pauses &gt;1 ms)</td><td>Enforces pre-allocated typed-array pooling.</td></tr>
+              <tr><td><strong>Cold Startup Bytes (before first label)</strong></td><td><strong>&le; 250 KiB gzipped</strong> (<code>bootstrap.bin</code> only; <code>airports.idx</code> lazy)</td><td>Preserves fast time-to-first-globe on mobile networks.</td></tr>
+              <tr><td><strong>Label Stability (rapid orbit / zoom)</strong></td><td><strong>&le; 1.5 flips/sec</strong>, <strong>0 overlaps</strong>, <strong>0 UI collisions</strong>, <strong>0 back-globe leaks</strong></td><td>Enforces Priority #2 (stability &amp; legibility).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION G -->
+      <section class="card" id="sec-g">
+        <h2>G. Red-Team Findings: Strongest Counterproposals &amp; Falsifiers (Question 10)</h2>
+
+        <h3>G.1 Strongest Counterproposals Against <code>A6</code></h3>
+        <ol>
+          <li><strong>Single-Archive PMTiles / HTTP Range File (<code>A6-PMTiles</code>) vs. Loose <code>z/x/y.bin</code> Files on GitHub Pages:</strong> Hosting thousands of loose files on GitHub Pages incurs <code>max-age=600</code> revalidation churn, bloats git history on every monthly refresh, and hits the 1 GB soft limit. A single immutable PMTiles v3 archive on Cloudflare R2/Pages needs 1 file and 1–2 Range requests. <em>Verdict:</em> GitHub Pages wins <strong>today</strong> at ~2 MB total (zero ops, already deployed); migrate to a single Range archive the moment <code>gazetteer-data</code> exceeds ~20 MB or Falsifier F2 triggers.</li>
+          <li><strong>Native Cube-Sphere Unified Tile Hierarchy (<code>A3</code>):</strong> Eliminates Mercator's &plusmn;85.05&deg; pole cutoff and area distortion natively without <code>bootstrap.bin</code> — rejected <em>only</em> because it breaks free compatibility with OpenFreeMap / OpenMapTiles public hosts.</li>
+          <li><strong>WebGPU Compute Hi-Z Occlusion &amp; Placement (<code>A4-Hybrid</code>):</strong> If FOSS Earth drops WebGL2 in the future, moving projection + Hi-Z mountain/building occlusion + <code>drawIndirect</code> to WebGPU compute removes even the <span class="math">O(L)</span> CPU loop.</li>
+        </ol>
+
+        <h3>G.2 Concrete Falsification Conditions &amp; Replacements</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:44px;">#</th>
+                <th>Concrete Falsification Condition (Measured in Prototype)</th>
+                <th>Why <code>A6</code> Fails</th>
+                <th>Replacement Architecture</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>F1</strong></td>
+                <td><strong>Non-Latin / Complex-Script Failure:</strong> On Tokyo + Cairo + Delhi dense-city trajectories, dynamic Canvas2D-to-SDF glyph caching exceeds <strong>4 ms/tile</strong> spike, exceeds <strong>16 MB VRAM</strong>, or breaks Arabic/Indic ligatures/RTL.</td>
+                <td>Per-glyph MSDF assumes simple glyph-by-glyph shaping; complex scripts need HarfBuzz or whole-run rasterization.</td>
+                <td><strong>Hybrid Run-Atlas Renderer:</strong> Keep Worker + CPU collision, replace per-glyph MSDF with an <strong>incremental shelf-packed word-run atlas</strong> using dirty sub-rect <code>texSubImage2D</code> uploads (never full 4 MiB uploads) + LRU eviction.</td>
+              </tr>
+              <tr>
+                <td><strong>F2</strong></td>
+                <td><strong>Upstream MVT Bandwidth Bloat in Satellite/3D-Tile Mode:</strong> In low-altitude oblique flight with roads/buildings disabled, fetching full OpenFreeMap MVT tiles solely for labels + borders downloads <strong>&gt;2.5 MB/s</strong> or exceeds <strong>600 ms TTFL</strong>.</td>
+                <td>Full MVT tiles carry 85–95% road/building geometry wasted when the user only wants clean labels + borders over satellite or Google 3D Tiles.</td>
+                <td><strong>Decoupled Lightweight Label+Border PMTiles Archive (R2/CDN):</strong> Serve a tiny labels+borders-only archive (~3–15 KB/tile, 10–30&times; smaller) for satellite/3D-tile mode while keeping full OMT MVT when roads/buildings are active.</td>
+              </tr>
+              <tr>
+                <td><strong>F3</strong></td>
+                <td><strong>Low-Altitude Terrain / 3D-Building Occlusion Unacceptable:</strong> In Alps / Manhattan 3D Tiles flight, analytical WGS84 horizon culling leaves <strong>&gt;15%</strong> of labels floating over mountains/skyscrapers, and 1-sample depth probes flicker (<strong>&gt;3 flips/sec</strong>).</td>
+                <td>Analytical ellipsoid horizon ignores terrain relief &amp; photogrammetry; single-pixel depth probes alias on 3D Tiles.</td>
+                <td><strong>Coarse Hi-Z Depth-Pyramid GPU Occlusion (<code>A4-Hybrid</code>) + Temporal Hysteresis:</strong> Build a 4–6 level min/max depth pyramid after opaque terrain/3D Tiles and test a 3&times;3 footprint with temporal smoothing on GPU (zero CPU readback).</td>
+              </tr>
+              <tr>
+                <td><strong>F4</strong></td>
+                <td><strong>CPU Placement Bottleneck on 4&times; Mobile:</strong> Under dense-city rapid zoom/orbit with <span class="math">K &ge; 1,500</span>, CPU projection + grid collision exceeds <strong>&gt;2.5 ms p95</strong> on 4&times; throttled mobile even with typed arrays.</td>
+                <td>Main-thread contention with Babylon render loop &amp; raster updates.</td>
+                <td><strong>Worker-Side Placement (<code>A6-WorkerPlacement</code>):</strong> Send compact <code>Float64Array</code> camera matrix + <code>coveredWorldClips()</code> to the Worker; Worker returns only the final <span class="math">L &le; 120</span> instance buffer (~0.05 ms main-thread CPU).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION H -->
+      <section class="card" id="sec-h">
+        <h2>H. Prioritized Changes to <code>docs/proposals/geographic-place-labels.md</code></h2>
+        <ol>
+          <li>
+            <strong>&sect;4.5 Rendering Path — Replace Whole-Word <code>SpriteManager</code> with Final-Screen-Space Instanced MSDF/SDF Glyph + Icon Atlas (2 draw calls, dual GLSL+WGSL):</strong>
+            Forbid the 128&times;128 whole-word 64-label canvas upload (<code>vectorOverlay.ts</code>) and per-POI <code>Mesh</code> allocation; mandate final-screen-space drawing after Panini using <code>paniniProjectionForCamera()</code> so both <code>geometry</code> and <code>warp</code> Panini render crisp CSS-pixel text; resolve the <code>renderingGroupId = 3</code> ownership collision with <code>deviceLocationMarker.ts</code> and <code>createSunLensFlare.ts</code>.
+          </li>
+          <li>
+            <strong>&sect;4.9 &amp; &sect;4.3 Vector Decode &amp; Tile Selection — Mandatory Web Worker Decode, Multi-Zoom Oblique Frustum, and Unified MVT/Border Pipeline:</strong>
+            Move MVT decode off the main thread into a Web Worker (fixing 29–85 ms stalls); unify <code>engine/src/vector/mvt.ts</code> + <code>tilejson.ts</code> with <code>coastline/mvtOcean.ts</code> + <code>coastlineStore.ts</code>; replace the single-zoom rectilinear selector (<code>tileMath.ts</code>) with a multi-zoom oblique frustum selector reusing <code>imageryView.ts</code> / <code>imageryGeometry.ts</code> horizon math; add <strong><code>boundary</code> (<code>admin_level=2,4,6</code>, <code>maritime</code>, <code>disputed</code>)</strong>, <code>aerodrome_label</code>, <code>mountain_peak</code>, and <code>water_name</code> to <code>openMapTiles.ts</code> <code>WANTED</code>.
+          </li>
+          <li>
+            <strong>&sect;4.1 &amp; &sect;4.7 Gazetteer Licensing, Polar Coverage &amp; Packer Contract:</strong>
+            Establish a hard ODbL boundary prohibiting OSM neighborhoods/borders inside <code>foss-earth/gazetteer-data</code> (keep it 100% PD / Unlicense / CC BY); add a ~200 KiB <strong><code>bootstrap.bin</code></strong> (Natural Earth <code>z0–z4</code> names + admin-0/1 borders + <strong>full polar coverage <code>|lat| &gt; 85.05&deg;</code></strong>); fix <code>gazetteer/src/pack.ts</code> to measure <strong>compressed (gzip) bytes</strong> and emit full provenance + tile-existence index in <code>manifest.json</code>; remove remaining Overpass/FreeAirportDB calls in <code>engine/src/location/provider/searchAirports.ts</code> (and <code>0sfs/fly</code>'s elevation fallback); document the &gt;20 MB migration gate to single-file PMTiles.
+          </li>
+          <li>
+            <strong>&sect;4.4 Relevance, Collision &amp; Viewport Hygiene:</strong>
+            Remove pre-cull <code>candidates.length = 360</code> truncation and tile-scoped IDs; enforce post-horizon-cull processing, zoom-invariant semantic IDs, hierarchy quotas protecting country/city context, and collision-grid pre-seeding from <code>worldViewportClientRect()</code> + <code>coveredWorldClips()</code>; pass true CSS viewport dimensions (not <code>engine.getRenderWidth()</code>) from <code>createGlobeRuntime.ts</code>; fix <code>onDeviceLost</code> / <code>onDeviceRestored</code> material cleanup.
+          </li>
+          <li>
+            <strong>&sect;5 Complexity Target — Replace "O(1)" Framing with Output-Sensitive Bounds:</strong>
+            State clearly that spatial retrieval is <strong><span class="math">O(1)</span> in total gazetteer size <span class="math">N</span></strong>, camera-update selection/placement is <strong><span class="math">O(V + K log K + L)</span></strong> (zero heap allocs, <span class="math">V &le; 48, K &le; 1,500</span>), and unavoidable per-frame work is <strong><span class="math">O(L)</span> CPU + <span class="math">O(G)</span> GPU across &le;2 draw calls</strong>, gated by the baseline-derived thresholds in Section F.
+          </li>
+        </ol>
+      </section>
+
+      <footer>
+        FOSS Earth Geographic Place Labels, Borders &amp; Vector Overlay — Independent Red-Team Review &bull; Self-contained offline HTML report (zero external runtime dependencies)
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("themeToggle");
+      const root = document.documentElement;
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      let theme = prefersLight ? "light" : "dark";
+      function apply(t) {
+        theme = t;
+        root.setAttribute("data-theme", t);
+        btn.textContent = t === "light" ? "Dark mode" : "Light mode";
+      }
+      apply(theme);
+      btn.addEventListener("click", () => apply(theme === "light" ? "dark" : "light"));
+
+      const links = Array.from(document.querySelectorAll(".toc a"));
+      const targets = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const id = "#" + entry.target.id;
+            links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === id));
+          }
+        });
+      }, { rootMargin: "-15% 0px -75% 0px" });
+      targets.forEach(el => observer.observe(el));
+    })();
+  </script>
+</body>
+</html>

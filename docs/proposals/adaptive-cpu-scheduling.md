@@ -32,7 +32,7 @@ contains historical targets.
 
 | Area | Current state | Consequence |
 | --- | --- | --- |
-| Device discovery | `ui/src/browser/deviceContext.ts` reads logical concurrency, approximate memory, display scale and touch. There is no CPU-model or E-count field. | Chip discovery cannot be assumed. |
+| Device discovery | `3d-ui/src/browser/deviceContext.ts` reads logical concurrency, approximate memory, display scale and touch. There is no CPU-model or E-count field. | Chip discovery cannot be assumed. |
 | Worker lifetime | `app/src/app/browserPolicy.ts` shares a limit on live Worker objects and reserves component slots. | This limits memory/lifetime, not simultaneous computation. Reducing it can move terrain decoding back onto the page. |
 | Job distribution | `engine/src/browser/workerPool.ts` sends the next job to an idle worker. Sky helpers independently claim rows. | Keep dynamic dispatch within work groups; add shared compute admission across groups. |
 | Resizing | The pool's size limits spawning; already-created idle workers may still receive jobs before excess-worker cleanup. Factory refusal can mark the pool unavailable. | Neither the size callback nor a null worker factory is a live compute throttle. |

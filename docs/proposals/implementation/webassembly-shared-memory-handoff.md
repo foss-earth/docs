@@ -76,8 +76,8 @@ Execution-settings contract (coordinate with the concurrently edited files):
   contract explicitly. Distinguish requested/actual implementation, independent
   workers, cooperating thread count, shared memory, startup/pending work and
   fallback reasons. Do not relabel current worker pools as threaded WASM.
-- UI appearance is being edited in ui/src/shell/choiceGroup.ts,
-  ui/src/styles/ui.css, app/src/app/wasmPanel.ts and app/src/app/wasmPanel.css.
+- UI appearance is being edited in 3d-ui/src/shell/choiceGroup.ts,
+  3d-ui/src/styles/ui.css, app/src/app/wasmPanel.ts and app/src/app/wasmPanel.css.
   Avoid those files during this parallel assignment. Document the new contract
   and integration point for the follow-on UI agent instead. Shared numeric
   runtime, engine worker protocols, app worker factories/budgeting and scoped

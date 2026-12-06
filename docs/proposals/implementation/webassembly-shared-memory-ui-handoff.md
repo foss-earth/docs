@@ -225,7 +225,7 @@ The other apps' servers, which `execution-check.mjs` doesn't start:
 - **The shared factories' own tests**: container structure, one selected
   segment, keyboard access, narrow wrapping and contrast. These belong to
   the [compact-controls audit](ui-compact-controls-handoff.md), which owns
-  `ui/src/shell`.
+  `3d-ui/src/shell`.
 - **Shorter Apply URLs.** Apply & reload writes every Component execution
   value into the URL (`componentExecutionReloadUrl`). That carries edits even
   when storage is unavailable, but the URLs get long. Writing only the values
@@ -273,7 +273,7 @@ page with a certificate error doesn't matter here.
 worker adds COOP `same-origin`, COEP `require-corp` and CORP `cross-origin` to
 the page and the app's workers, and the page's first script reloads a first
 visit once so the worker answers it. How it works:
-[ui's app-files.md](https://github.com/foss-earth/ui/blob/main/docs/app-files.md#cross-origin-isolation).
+[3d-ui's app-files.md](https://github.com/g-AI-org/3d-ui/blob/main/docs/app-files.md#cross-origin-isolation).
 A build enforces unless `FOSS_EARTH_ISOLATION=report-only` or `off` is set
 when it is built. Builds of Earth, the tour and fly, served as Pages serves
 them, were checked in Chrome 155, Firefox 158 and Safari 27 on 18 October
@@ -288,13 +288,13 @@ For the UI:
 - **Whether threads are possible** is the page's `crossOriginIsolated`, not
   the build or the setting. `window.__fossEarthIsolation` holds the page's
   state (`isolated`, `pending`, `unavailable`, `off` or `report-only`) and
-  reason; `describeIsolation(window)` from `@foss-earth/ui/browser` is the
+  reason; `describeIsolation(window)` from `@g-ai/3d-ui/browser` is the
   Copy report's `Isolation:` line.
 - **Unisolated pages still start.** Inside another site's frame, without
   service workers, or after a reload that did not isolate, the page starts at
   once and a threaded request falls back to single WASM with
   `not-cross-origin-isolated`, as before.
-- The worker files (`ui/vite/appFilesWorker.js`, `app/vite/appFiles.ts`,
+- The worker files (`3d-ui/vite/appFilesWorker.js`, `app/vite/appFiles.ts`,
   `app/vite/crossOriginIsolation.ts`) and the worker's registration are not
   the UI's to change.
 

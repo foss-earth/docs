@@ -42,12 +42,12 @@ never a long encoded one.
    plan and print the link, build the shared UI package once and run its helper:
 
    ```sh
-   cd ~/gh/foss-earth/ui
+   cd ~/gh/g-ai/3d-ui
    npm run build
    node scripts/create-test-link.mjs https://localhost:7470/fly/ /absolute/path/to/build/test-plans/camera-drag.json
    ```
 
-   The app's dev server (the `testPlans()` plugin from `@foss-earth/ui/vite`)
+   The app's dev server (the `testPlans()` plugin from `@g-ai/3d-ui/vite`)
    answers the link with the page at `?test=<name>` and puts the plan in it as
    inert JSON data; the Test tab validates it. Other query parameters are kept.
    The plan is read on each visit, so an edit shows on reload. An unknown name
@@ -57,7 +57,7 @@ never a long encoded one.
    Short links need that dev server. For a build without one, such as a deployed
    preview, a plan saved anywhere other than `build/test-plans/` makes the helper
    print a self-contained `#test=` link instead (`createTestLink(appUrl, plan)`
-   from `@foss-earth/ui/diagnostics`). Use it only there.
+   from `@g-ai/3d-ui/diagnostics`). Use it only there.
 
 4. Verify the actual Test tab before handing over the link. If you need a server
    for this check, use `npm run llm-dev`; stop it and every child process
@@ -99,10 +99,10 @@ chosen sources and interval when investigating timing.
 
 ## Use in another web repo
 
-The owning implementation is in `foss-earth/ui`, shared by all organizations:
+The owning implementation is in `g-AI-org/3d-ui`, shared by all organizations:
 
 ```ts
-import { createTestFeedbackPanel, browserReportDownloads } from "@foss-earth/ui/browser";
+import { createTestFeedbackPanel, browserReportDownloads } from "@g-ai/3d-ui/browser";
 
 const feedback = createTestFeedbackPanel({
   document, href: location.href, now: () => new Date(),
@@ -114,9 +114,9 @@ const feedback = createTestFeedbackPanel({
 // open that tab once, and call feedback.destroy() when the host is disposed.
 ```
 
-Use the shared `@foss-earth/ui/styles.css` and `@foss-earth/ui/status.css`. The
+Use the shared `@g-ai/3d-ui/styles.css` and `@g-ai/3d-ui/status.css`. The
 headless core `createTestFeedbackSession` and link helpers are exported from
-`@foss-earth/ui/diagnostics` without loading a renderer or reading browser globals.
+`@g-ai/3d-ui/diagnostics` without loading a renderer or reading browser globals.
 Non-browser repos can expose their feature through an owning app or a small
 local test harness that imports these same public helpers.
 
