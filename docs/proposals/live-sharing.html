@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live sharing — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.05rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+    }
+    pre code { background: none; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <h1>Live sharing</h1>
+  <p class="meta">Proposal, implemented in the app's Share tab · Updated 2026-12-06</p>
+
+  <p>
+    One person, the host, shows the globe to people far away as it happens, as a shared screen would.
+    It is not a video: the host sends what it shows, and each device draws it itself. The person watching
+    sees a sharp picture at their own screen's size, and the share needs little bandwidth: camera samples,
+    settings and which tabs are open.
+  </p>
+
+  <h2>Sharing on GitHub Pages (no server needed)</h2>
+  <p>
+    By default, live sharing connects browsers directly peer-to-peer over WebRTC DataChannels using
+    PeerJS (<code>peerjs@1.5.5</code>), the same zero-server design as 0SFS remote control. It works
+    directly on static hosting such as <code>https://foss-earth.github.io/app/</code> with no local
+    dev server, no tunnel, and no relay:
+  </p>
+  <ol>
+    <li>Open <code>https://foss-earth.github.io/app/</code>. For Google's 3D Tiles, add your key once with
+      <code>?gkey=YOUR_KEY</code> (saved on your device and removed from the address bar).</li>
+    <li>Open the <strong>Share</strong> tab and click <strong>Start sharing</strong>.</li>
+    <li>Copy the link (<code>https://foss-earth.github.io/app/#sharekey=…</code>) and send it.</li>
+  </ol>
+  <p>
+    Because PeerJS signaling is origin-independent, a host running locally (such as
+    <code>npm run dev</code>) can also open <strong>Connection</strong>, set <strong>Address</strong> to
+    <code>https://foss-earth.github.io/app/</code>, and send that link to someone far away — still with
+    no tunnel or relay server.
+  </p>
+  <div class="callout">
+    <strong>Direct peer-to-peer NAT traversal and TURN escape hatch</strong>
+    The default ICE list uses public Google and Cloudflare STUN servers
+    (<code>stun:stun.l.google.com:19302</code>, <code>stun1.l.google.com:19302</code>,
+    <code>stun:stun.cloudflare.com:3478</code>) over HTTPS PeerJS signaling on port 443 with
+    <code>referrerPolicy: "no-referrer"</code>. For restrictive corporate firewalls or symmetric NATs,
+    supply TURN servers at build time via <code>VITE_ICE_SERVERS</code> or per device in
+    <code>localStorage["foss-earth.share.ice-servers"]</code>, or configure an optional WebSocket relay
+    under <strong>Connection → Relay</strong>.
+  </div>
+
+  <h2>The person watching</h2>
+  <p>
+    They open the link and nothing else. The page follows by itself. It reconnects after a network drop
+    or sleep, and follows again after a reload, because the link stays in the address bar. The Share tab
+    shows <em>[Leave] Following the sharer. [?]</em> and nothing else.
+  </p>
+  <p>
+    Their own settings and tabs are untouched underneath. <strong>Leave</strong> gives them back, including
+    the theme and time of day: a place can turn dark at their own hour. The Share tab stays in front with
+    <strong>Rejoin</strong>.
+  </p>
+
+  <h2>What follows, and what stays theirs</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Part</th><th>How it follows</th></tr></thead>
+    <tbody>
+      <tr><td>Globe camera</td><td>Sampled on the host's frames, at most 30 times a second, always including the
+        place it stops. Played back 120 ms behind, between the two samples on either side, so it glides as the host's did.</td></tr>
+      <tr><td>Scenes and 360° images</td><td>Which scene and which image: the guest loads them itself. How the image
+        is turned is streamed like the camera.</td></tr>
+      <tr><td>Open tabs</td><td>Which tabs are on each side, and which is in front. The guest makes one change at a time
+        until it matches. A tab its app does not have, such as an image from the host's disk, stays out.</td></tr>
+      <tr><td>Settings</td><td>Every setting that changes what is seen, such as time, sky, map sources and theme.
+        Each is forced on the guest for the session, with the reason "Following a live share", and never saved.</td></tr>
+      <tr><td>API keys</td><td>With <strong>API keys: Share</strong>, the default, the host's keys go along, so the guest
+        sees the same map. They are held in memory only, never in the guest's storage. With <strong>Keep</strong>, the
+        guest uses its own.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    These settings fit a device, not a view, and stay the guest's own:
+  </p>
+  <ul>
+    <li>the Renderer, WebAssembly, Controls, Navigation, Settings, Location, New tab and 360° viewer tabs;</li>
+    <li>the Map tab's detail, loading and selection sections, and the Scenes tab's loading, tiles, saved and content sections;</li>
+    <li>settings that apply only after a restart, or whose defaults are derived from the device;</li>
+    <li>values the host's own app forces for its device.</li>
+  </ul>
+  <p>
+    Not shared: scrolling inside panels, text being typed, which panel sections are open, and files from the
+    host's disk.
+  </p>
+
+  <h2>Stopping, leaving and reloading</h2>
+  <ul>
+    <li><strong>The host stops:</strong> the host sends an encrypted <code>end</code> message, flushes open
+      DataChannels briefly (80 ms), then disconnects. Guests keep showing "The sharer stopped sharing. This stays
+      as they left it." even after the channel closes, and automatically resume if the host starts again on the
+      same link.</li>
+    <li><strong>A guest leaves:</strong> its settings are released, its own tabs come back, and the key leaves the address bar.</li>
+    <li><strong>A guest reloads:</strong> it follows again by itself. Its own tabs are kept in session storage
+      (<code>foss-earth.share.own-tabs</code>), so Leave still gives them back.</li>
+    <li><strong>The host reloads:</strong> on <code>pagehide</code>, the host destroys its PeerJS peer synchronously
+      so the signaling server frees its deterministic ID immediately, while keeping
+      <code>foss-earth.share.hosting</code> in session storage so the reloaded page resumes hosting. The key and
+      choices stay in <code>localStorage["foss-earth.share"]</code> so the same link keeps working;
+      <strong>New link</strong> replaces the key and invalidates the old link.</li>
+    <li><strong>Signaling or network drops:</strong> existing open WebRTC DataChannels stay alive across PeerJS
+      signaling blips while signaling reconnects quietly; full drops reconnect automatically, sooner when the
+      device wakes or comes back online.</li>
+  </ul>
+
+  <h2>Privacy and security</h2>
+  <ul>
+    <li>The link is the app's address with <code>#sharekey=</code> and 32 random bytes in base64url (plus
+      <code>&amp;relay=</code> only when a custom WebSocket relay is configured). A browser never sends the
+      fragment to a server.</li>
+    <li>HKDF derives three independent values from the key without revealing it: the deterministic PeerJS ID
+      (<code>fe-share-&lt;32-hex&gt;</code>) for direct P2P discovery, the room name for an optional WebSocket
+      relay, and an AES-256-GCM key neither PeerJS signaling nor any relay ever sees.</li>
+    <li>A frame is <code>[format][role][12-byte IV][ciphertext and tag]</code>. The authenticated data binds the
+      format, the sender's role and the room. A frame cannot pass as the other role's, or be replayed into another
+      share. Sequence numbers drop repeated and late frames.</li>
+    <li>Over WebRTC DataChannels (<code>serialization: "raw"</code>, reliable ordered channel
+      <code>foss-earth-share-v1</code>), sealed binary frames are split into 15.5 KiB wire chunks to stay below
+      the 16 KiB cross-browser SCTP limit and reassembled up to a 256 KiB cap.</li>
+    <li>The host acts on nothing from guests but join and leave. Guests cannot change anything of the host's.</li>
+    <li>Anyone with the link can watch, up to seven guests at once. Send it only to the people you want watching.</li>
+    <li>Shared API keys are not stored on the guest's device. The guest's browser still holds them while it
+      follows, so someone with developer tools could read them. Choose <strong>Keep</strong> for anyone you would
+      not give the keys to.</li>
+  </ul>
+
+  <h2>Optional WebSocket relay</h2>
+  <p>
+    When a network blocks direct WebRTC and no TURN server is configured, a host can set
+    <strong>Connection → Relay</strong> to a WebSocket relay URL (the link then carries
+    <code>&amp;relay=</code>). The app ships a zero-dependency Node WebSocket relay
+    (<code>scripts/share-relay.mjs</code> standalone, and <code>vite/shareRelay.ts</code> mounted at
+    <code>/__foss-earth/share</code> on <code>npm run dev</code> and <code>npm run preview</code>):
+  </p>
+<pre><code># Standalone relay behind HTTPS (e.g. reverse proxy or tunnel):
+node scripts/share-relay.mjs --port 8787</code></pre>
+  <p>
+    It passes encrypted frames between peers in a room, keeps nothing once a room empties, and enforces:
+  </p>
+  <ul>
+    <li>8 pages per room and 256 rooms;</li>
+    <li>120 frames a second per page, averaged over two seconds;</li>
+    <li>256 KiB per message;</li>
+    <li>a page with more than 8 MiB unsent is dropped, and it reconnects;</li>
+    <li>a ping every 20 seconds.</li>
+  </ul>
+  <p>
+    If tunneling a local preview instead of using GitHub Pages, tunnel <code>npm run preview</code> — never
+    <code>npm run dev</code>, which also serves the agent bridge and writes scene files.
+  </p>
+
+  <h2>Code</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>File</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/index.ts"><code>src/share/index.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/share/feature.ts"><code>feature.ts</code></a></td><td>The Share tab and lazy-feature entry. PeerJS and all sharing logic load only when the Share tab opens, or at startup on a page opened from a share link or reloaded while hosting.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/peerTransport.ts"><code>peerTransport.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/share/iceConfig.ts"><code>iceConfig.ts</code></a></td><td>Default PeerJS WebRTC DataChannel transport (matching 0SFS remote), 15.5 KiB SCTP chunking, reload-grace conflict handling, and STUN/TURN ICE server resolution.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/controller.ts"><code>controller.ts</code></a></td><td>Hosting or following, remembered link and choices, invite in the address bar, and synchronous <code>pagehide</code> host teardown.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/session.ts"><code>session.ts</code></a></td><td>The two ends, on ports, driving either PeerJS P2P (default) or an explicit WebSocket relay without a browser or globe in tests.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/protocol.ts"><code>protocol.ts</code></a></td><td>The messages: join, leave, state, settings, camera, look, scene, workspace and end. Each carries its sender, a sequence number and the sender's clock.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/crypto.ts"><code>crypto.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/share/link.ts"><code>link.ts</code></a></td><td>HKDF derivation of the PeerJS ID, relay room, and AES-256-GCM key; link fragment parsing and validation.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/transport.ts"><code>transport.ts</code></a></td><td>Optional WebSocket relay client, reconnecting by itself.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/motion.ts"><code>motion.ts</code></a></td><td>Sampling on the host and smooth playback on the guest.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/settingsMirror.ts"><code>settingsMirror.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/share/sceneMirror.ts"><code>sceneMirror.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/share/workspaceMirror.ts"><code>workspaceMirror.ts</code></a></td><td>What a guest follows: settings, scenes and images, open tabs.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/src/share/appPorts.ts"><code>appPorts.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/share/panel.ts"><code>panel.ts</code></a></td><td>The app's side of a share, and the Share tab's controls.</td></tr>
+      <tr><td><a href="https://github.com/foss-earth/app/blob/main/vite/shareRelay.ts"><code>vite/shareRelay.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/scripts/share-relay.mjs"><code>scripts/share-relay.mjs</code></a></td><td>Optional WebSocket relay on the dev/preview servers and standalone.</td></tr>
+      <tr><td><a href="https://github.com/g-AI-org/3d-ui/blob/main/src/browser/theme.ts"><code>@g-ai/3d-ui</code> <code>theme.ts</code></a></td><td>Shows a forced theme without writing it to the shared <code>foss-earth.theme</code> key, so Leave gives the guest's own theme back.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Checks</h2>
+  <p>
+    Unit tests: <code>npx vitest run --configLoader native src/share vite/shareRelay.test.ts</code>
+    (46 tests across 7 files, covering wire chunking, ICE config, PeerJS room transport, session P2P and relay
+    modes, controller lifecycle, crypto/links, mirrors, motion playback, and WebSocket relay). Startup chunks
+    verified with <code>node scripts/check-startup-chunks.mjs</code>: <code>peerjs</code> and
+    <code>live-share</code> stay strictly out of the startup graph (123 kB / 36 kB gzipped lazy chunk).
+  </p>
+  <p>
+    On 2026-12-06, a host and a guest ran in two headless Chromes against a production build served by a
+    pure static HTTP server (no Vite server, no WebSocket relay — simulating GitHub Pages), connecting over
+    real PeerJS signaling (<code>0.peerjs.com</code>) and WebRTC DataChannels. All 24 checks passed with
+    zero relay hits and zero console errors:
+  </p>
+  <ul>
+    <li>Host generated a direct <code>#sharekey=…</code> link (no <code>&amp;relay=</code>) and registered on PeerJS with no local relay server.</li>
+    <li>Guest connected via WebRTC DataChannel, synced camera, time setting, tabs, and in-memory API key (never written to guest storage).</li>
+    <li>Mount Everest jump matched exactly, and a 3-second heading turn glided smoothly with zero backwards steps, ending at 220.00° on both pages.</li>
+    <li>Live theme, time, and tab changes mirrored; both a guest reload and a host reload reconnected automatically over PeerJS and preserved state.</li>
+    <li>Stop sharing kept the guest on "The sharer stopped sharing. This stays as they left it." after the DataChannel closed; Leave restored the guest's own theme, cleared the API key, restored its own tabs, and stripped <code>#sharekey=</code> from the URL hash.</li>
+  </ul>
+
+  <h2>Known limits</h2>
+  <ul>
+    <li>Symmetric NATs or strict firewalls that block UDP/STUN require a TURN server (<code>VITE_ICE_SERVERS</code> or <code>localStorage["foss-earth.share.ice-servers"]</code>) or an optional WebSocket relay under <strong>Connection → Relay</strong>.</li>
+    <li>Closing the guest's page while it follows keeps the host's tabs as its layout next time. Its own tabs are kept for that browser tab only.</li>
+    <li>A guest can still drag the globe; the next sample puts it back.</li>
+    <li>A guest whose app speaks another protocol is told to update. A guest on another build follows, with a note that some things may differ.</li>
+  </ul>
+</body>
+</html>

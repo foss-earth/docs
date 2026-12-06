@@ -76,6 +76,8 @@ Design records. A page stays here until a Current guide describes the behavior. 
 - [Procedural ocean](docs/proposals/procedural-ocean.md): sea tiles leave the imagery atlas and the fine mesh, and a lit water colour takes their place; implemented 5 December 2026 (`map.ocean`)
 - [Geographic catalogue, place labels &amp; borders (A6)](docs/proposals/geographic-place-labels.html): red-team architecture review and shipped 5 December 2026 implementation across `engine`, `app`, and `gazetteer` (static runway catalogue, provider-agnostic vector overlay, Country/State/County borders, worker MVT decode, batched dual GLSL+WGSL screen-space symbol renderer)
 - [Provider-agnostic vector overlay (OpenFreeMap &amp; OpenMapTiles)](docs/proposals/openfreemap-vector-layers.html): measured OpenFreeMap tile payloads, decoded layers (`place`, `boundary`, `transportation`, `transportation_name`, `poi`, `building`), worker decode pool, batched symbol renderer, controls, and verified metrics
+- [Live sharing](docs/proposals/live-sharing.html): host-to-guest native screen sharing from the Share tab over an end-to-end encrypted WebSocket relay (`src/share/`, `vite/shareRelay.ts`, `scripts/share-relay.mjs`), with jitter-buffered camera and 360° playback, session-only forced settings and API keys, and tab mirroring
+- [Recreating USGS Imagery Topo](docs/proposals/usgs-imagery-topo-recreation.html): primary-source feature inventory of the retired `USGSImageryTopo` service (2026-11-16), live USGS/BLM REST measurements, contours three-way comparison, static public-domain GNIS hosting, and A6 vector pipeline extension plan (pending review)
 
 Archive:
 
