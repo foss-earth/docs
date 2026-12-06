@@ -137,8 +137,10 @@
         place it stops. Played back 120 ms behind, between the two samples on either side, so it glides as the host's did.</td></tr>
       <tr><td>Scenes and 360° images</td><td>Which scene and which image: the guest loads them itself. How the image
         is turned is streamed like the camera.</td></tr>
-      <tr><td>Open tabs</td><td>Which tabs are on each side, and which is in front. The guest makes one change at a time
-        until it matches. A tab its app does not have, such as an image from the host's disk, stays out.</td></tr>
+      <tr><td>Open tabs</td><td>Which tabs are on each side, which is in front, and whether each side is minimized or
+        expanded. The guest makes one change at a time until it matches; once settled, expanding a minimized Share
+        tab to leave does not snap back closed. A tab its app does not have, such as an image from the host's disk,
+        stays out.</td></tr>
       <tr><td>Settings</td><td>Every setting that changes what is seen, such as time, sky, map sources and theme.
         Each is forced on the guest for the session, with the reason "Following a live share", and never saved.</td></tr>
       <tr><td>API keys</td><td>With <strong>API keys: Share</strong>, the default, the host's keys go along, so the guest
@@ -250,7 +252,7 @@ node scripts/share-relay.mjs --port 8787</code></pre>
   <h2>Checks</h2>
   <p>
     Unit tests: <code>npx vitest run --configLoader native src/share vite/shareRelay.test.ts</code>
-    (46 tests across 7 files, covering wire chunking, ICE config, PeerJS room transport, session P2P and relay
+    (47 tests across 7 files, covering wire chunking, ICE config, PeerJS room transport, session P2P and relay
     modes, controller lifecycle, crypto/links, mirrors, motion playback, and WebSocket relay). Startup chunks
     verified with <code>node scripts/check-startup-chunks.mjs</code>: <code>peerjs</code> and
     <code>live-share</code> stay strictly out of the startup graph (123 kB / 36 kB gzipped lazy chunk).
@@ -258,15 +260,15 @@ node scripts/share-relay.mjs --port 8787</code></pre>
   <p>
     On 2026-12-06, a host and a guest ran in two headless Chromes against a production build served by a
     pure static HTTP server (no Vite server, no WebSocket relay — simulating GitHub Pages), connecting over
-    real PeerJS signaling (<code>0.peerjs.com</code>) and WebRTC DataChannels. All 24 checks passed with
+    real PeerJS signaling (<code>0.peerjs.com</code>) and WebRTC DataChannels. All 28 checks passed with
     zero relay hits and zero console errors:
   </p>
   <ul>
     <li>Host generated a direct <code>#sharekey=…</code> link (no <code>&amp;relay=</code>) and registered on PeerJS with no local relay server.</li>
     <li>Guest connected via WebRTC DataChannel, synced camera, time setting, tabs, and in-memory API key (never written to guest storage).</li>
     <li>Mount Everest jump matched exactly, and a 3-second heading turn glided smoothly with zero backwards steps, ending at 220.00° on both pages.</li>
-    <li>Live theme, time, and tab changes mirrored; both a guest reload and a host reload reconnected automatically over PeerJS and preserved state.</li>
-    <li>Stop sharing kept the guest on "The sharer stopped sharing. This stays as they left it." after the DataChannel closed; Leave restored the guest's own theme, cleared the API key, restored its own tabs, and stripped <code>#sharekey=</code> from the URL hash.</li>
+    <li>Live theme, time, tab, and window minimize/maximize changes mirrored (both snapshot and DOM, without snapping back a Share window the guest expands locally); both a guest reload and a host reload reconnected automatically over PeerJS and preserved state.</li>
+    <li>Stop sharing kept the guest on "The sharer stopped sharing. This stays as they left it." after the DataChannel closed; Leave restored the guest's own theme, cleared the API key, restored its own tabs and minimized state, and stripped <code>#sharekey=</code> from the URL hash.</li>
   </ul>
 
   <h2>Known limits</h2>
