@@ -1,41 +1,60 @@
-# Search tab TODO
+# Search in the new-tab picker
 
-Status: deferred feature, 2026-10-08. Record this in the repository plan;
-**do not implement Search or provision its repository during the split**.
-It is not included in the current tab counts or migration acceptance gates.
+Status: initial implementation in `@g-ai/3d-ui` and the FOSS Earth app,
+2026-12-05. Search opens from the first tile in the new-tab grid. It does not
+add a permanent Search tab or require a generated index.
 
-Proposed owner: **`foss-earth/search`**. Provide one shared Search tab with a
-search bar for finding anything exposed by the other registered tabs: tabs,
-sections, settings, actions, help and feature-provided content. Earth, the UMN
-tour and flight will use that implementation with their own registered content.
-This is application-wide discovery; it does not replace the existing Location
-tab's geographical search or require sending queries to an internet service.
+## Runtime search data
 
-## Intended behavior for the later implementation
+The shared picker searches current tab definitions, so it includes tabs that
+are already open and follows the active app context. The FOSS Earth host adds
+section titles and settings from its live `SettingsRegistry`. It searches
+setting labels, descriptions, IDs, and static choice labels. Sensitive
+settings and settings hidden by their current `visibleWhen` condition are
+omitted. Registry subscriptions refresh results when feature settings are
+registered or visibility changes.
 
-- Search titles, labels, descriptions and useful synonyms supplied by each
-  feature owner. Show the owning tab/section and enough context to distinguish
-  similar results. Large or dynamic feature content can register a provider.
-- Selecting a result opens its canonical tab/section and focuses or reveals
-  the existing item. Search does not create duplicate editable settings.
-  Selecting a result that describes an action does not silently execute it.
-- Keep results consistent with installed features and the active globe,
-  panorama or flight context. Dev-only content follows `?dev=1` visibility;
-  search must not expose hidden developer/private state through its index.
-- Support keyboard navigation, accessible result announcements and useful
-  empty states. Avoid rebuilding an unchanged index or drawing unchanged frames.
-- Start with local search. External search, ranking choices, index budgets and
-  any new network service require their own later design decisions.
+Custom UI text is supplied as `WindowSearchEntry` metadata through the host's
+`searchEntries` property. Entries identify their owning tab, title, optional
+section, text, keywords, and an optional target. UI targets use a stable
+`data-search-target` value. The Flight Weather panel provides entries for wind
+direction, wind speed, and Calm. Future custom panels can reuse their visible
+labels in entries and mark the existing target in the UI. Search does not mount
+unopened panels to scrape their DOM, since that can start lazy feature work.
 
-## Ownership and proposed dependency direction
+## Interaction and navigation
 
-`search` consumes public `foss-earth/ui` registration/navigation contracts.
-Hosts compose it and supply feature metadata/providers. It must not import
-every feature implementation, the globe application, the tour or the simulator
-to discover their controls. Each feature retains its data and settings state.
-No per-host Search repository is needed.
+- The search tile is first in the grid and remains available when all tabs are
+  open. Activating it expands a focused search field. The unopened-tab grid
+  remains visible until a query is entered.
+- Matching is local and token based. Exact title and title-prefix matches rank
+  first. Results show the tab and section breadcrumb plus matching text.
+- Up and Down move the active result, Enter selects it, and Escape closes the
+  field and returns focus to the search tile.
+- Selecting a tab opens it on the picker side. If it is already open, search
+  selects it in its existing window. Settings and section targets expand their
+  containing disclosure, reveal advanced settings where needed, then scroll to
+  and focus the existing control. Action results navigate to their owner and
+  never execute the action.
+- Results are derived from the current in-memory tab and settings registrations.
+  There is no generated data file, manual index refresh, or app update step.
 
-The graphs show proposed future arrows from each host to `foss-earth/search`
-and from Search to UI. They are TODO relationships, not current package
-dependencies. Final provider schemas and integration tests belong to the later
-Search assignment; this document does not freeze an unimplemented API.
+## Data boundaries
+
+Search is local; it does not send queries to a service. It omits sensitive
+settings and entries hidden by their current visibility condition, including
+developer-only settings when the developer feature is unavailable. It indexes
+registered labels and descriptions, not current setting values, telemetry, or
+arbitrary JSX text.
+
+## Coverage
+
+Tabs, settings, section names, setting descriptions, and registered choice
+labels are searchable automatically. Custom copy in unopened React panels must
+be exposed through `searchEntries` by the feature that owns that text. Search
+does not index current setting values, telemetry, or arbitrary JSX text.
+
+The shared UI in `g-AI-org/3d-ui` (package `@g-ai/3d-ui`) owns the picker and
+navigation behavior. Hosts supply their own registered settings and custom
+text, and retain their controls and feature state. No separate `search`
+repository is needed.
