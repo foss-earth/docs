@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photometric exposure &amp; perceptual tone mapping — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --warn-bg: #fff8e6;
+      --warn-border: #c98a00;
+      --code-bg: #eef1f4;
+      --diagram-box: #f5f8fa;
+      --diagram-accent: #e5f1ff;
+      --diagram-stroke: #8a9ba8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --warn-bg: #2b2109;
+        --warn-border: #e3b341;
+        --code-bg: #21262d;
+        --diagram-box: #161b22;
+        --diagram-accent: #13233a;
+        --diagram-stroke: #6e7681;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 56rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.05rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+    pre code { background: none; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout, .warn {
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+    }
+    .warn {
+      background: var(--warn-bg);
+      border-left: 4px solid var(--warn-border);
+    }
+    .callout strong, .warn strong { display: block; margin-bottom: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.92rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+    .eq {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin: 1rem 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92rem;
+      overflow-x: auto;
+    }
+    .diagram {
+      margin: 1.25rem 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+    }
+    .diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+    .diagram text { fill: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .diagram .sub { fill: var(--muted); font-size: 11px; }
+    .diagram .title { font-size: 12.5px; font-weight: 600; }
+    .diagram .box { fill: var(--diagram-box); stroke: var(--diagram-stroke); stroke-width: 1.2; rx: 6; }
+    .diagram .box-accent { fill: var(--diagram-accent); stroke: var(--accent); stroke-width: 1.4; rx: 6; }
+    .diagram .edge { stroke: var(--diagram-stroke); stroke-width: 1.4; fill: none; }
+    .diagram .edge-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+    .diagram .label { fill: var(--muted); font-size: 10.5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Photometric exposure &amp; perceptual tone mapping</h1>
+    <p class="meta">Proposal &amp; Implementation Record · Status: Phases 1–3 implemented (WebGPU-first, live A/B testable including <code>legacy</code>); Phase 4 (WebGL 2 fallback) postponed · Updated 2026-12-06</p>
+  </header>
+
+  <div class="callout">
+    <strong>Design goal — "the most realism at the lowest cost"</strong>
+    Replace view-blind altitude metering hacks and linear hard-clipping with a unified, physically grounded exposure and tone-mapping pipeline that spans 1 m ground level to 50,000 km deep space, runs WebGPU-first with 0% idle GPU burn, excludes virtual UI/overlay objects at zero extra draw calls, exposes configurable presets (<em>Human Eye</em>, <em>Digital Camera</em>, <em>Cartographic</em>, <em>Linear</em>), and supports live A/B comparison across HDR GPU, LDR GPU, and Zero-RT Analytical paths.
+  </div>
+
+  <h2>1. Problem statement &amp; observed failures</h2>
+  <p>
+    Live captures from production FOSS Earth (2026-12-06) exposed three failure modes across the ground-to-orbit altitude range. All three stem from the same structural root cause in
+    <a href="https://github.com/foss-earth/sky/blob/main/src/skyState.ts"><code>sky/src/skyState.ts</code></a>
+    and
+    <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/createSkyRuntime.ts"><code>sky/src/babylon/createSkyRuntime.ts</code></a>:
+    the current meter is <strong>view-blind</strong> (it reads incident light at <code>altitude</code> and the nadir <code>subpoint</code> without knowing where the camera points), patched with altitude thresholds, and outputs strictly linear RGB with a hard brick-wall clip at <code>1.0</code>.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Captured failure</th>
+          <th>Observed telemetry</th>
+          <th>Root cause</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>24 km climb looking down at twilight terrain</strong> (Shot 2)</td>
+          <td><code>zoom = 23.8 km</code>, <code>sunElev = -3.44°</code>, <code>meteredLux = 20,659 lx</code>, <code>meterGroundShare = 0.05</code>, <code>ev100 = 13.41</code> (~5.3 stops too dark)</td>
+          <td>Horizon dip at 24 km (~4.95°) puts the camera in direct sunlight while terrain below is in twilight. <code>groundMeterAltitude</code> (20–100 km) still weights viewpoint light at 95%, metering sunlight hitting the camera instead of the scene in front of the lens.</td>
+        </tr>
+        <tr>
+          <td><strong>887 km nadir straight down</strong> (Shot 5)</td>
+          <td><code>zoom = 886.6 km</code>, <code>pitch = 86.6°</code>, <code>ev100 = 13.73</code> (+2.8 stops too dark)</td>
+          <td><code>orbitalLimbLuminance</code> adds headroom for a sunlit atmospheric limb that is <strong>outside the camera frustum</strong>.</td>
+        </tr>
+        <tr>
+          <td><strong>424 km looking directly at Sun + limb over twilight cities</strong> (Shot 6)</td>
+          <td><code>zoom = 424.4 km</code>, <code>pitch = 12.1°</code>, <code>meteredEv100 = -1.14</code>, <code>ev100 = 3.07</code>, <code>whiteLuminance = 10.1 cd/m²</code> (~7–9 stops overexposed)</td>
+          <td><code>visibleGroundMeter</code> averages the dark twilight disk while <code>orbitalLimbLuminance</code> samples 45° off-Sun (ignoring forward scatter). Linear hard-clipping then slams everything above 10 cd/m² into a solid white wall.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Non-negotiable design invariants</h3>
+  <ol>
+    <li><strong>View-aware metering:</strong> Exposure measures radiance entering the active camera frustum — never unseen hemispheres or light hitting the back of the camera.</li>
+    <li><strong>No altitude cliffs:</strong> Eliminate <code>groundMeterAltitude</code>, <code>orbitalMeterShare</code>, <code>orbitalLimbLuminance</code>, and <code>meterPolicy</code> patches in the new pipeline. One continuous physical law from 1 m to 50,000 km.</li>
+    <li><strong>Zero idle GPU burn:</strong> Demand-driven rendering (<code>rendering: false</code>) must remain strictly 0% GPU once adaptation settles.</li>
+    <li><strong>Zero readback pumping:</strong> Async GPU readbacks reconstruct absolute scene luminance using the exact <code>frameEvBase</code> of the frame that produced them.</li>
+    <li><strong>Zero virtual-object pollution:</strong> Non-physical 3D widgets (compasses, gizmos, route markers) must neither skew metering nor shift color under tone mapping, with zero duplicate draw calls.</li>
+    <li><strong>Live A/B testability:</strong> Compare <code>hdr-gpu</code> (Path 1A), <code>ldr-gpu</code> (Path 1B-ldr), <code>analytical</code> (Path 1B-zero), and <code>legacy</code> (pre-photometric baseline) live behind one setting (<code>sky.exposure.pipeline</code>) without altering presets, with full GPU/VRAM instrumentation.</li>
+    <li><strong>WebGPU-first:</strong> Dial in WebGPU perfection first; WebGL 2 fallback is explicitly Phase 4.</li>
+  </ol>
+
+  <h2>2. End-to-end architecture</h2>
+  <p>
+    All three A/B pipelines share the same 5-stage photometric core. Only the pixel source (HDR FP16 target vs. LDR 8-bit invertible target vs. CPU analytical frustum rays) changes between modes.
+  </p>
+
+  <div class="diagram">
+    <svg viewBox="0 0 820 430" width="820" height="430" role="img" aria-label="Five-stage exposure and tone-mapping pipeline diagram">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--diagram-stroke);"></path>
+        </marker>
+        <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--accent);"></path>
+        </marker>
+      </defs>
+
+      <!-- Main physical world pass -->
+      <rect class="box" x="20" y="18" width="460" height="58"></rect>
+      <text class="title" x="34" y="40">Physical World Pass (mainCamera · layerMask = 0x0FFFFFFF)</text>
+      <text class="sub" x="34" y="59">Terrain, Google 3D Tiles, Sky Dome, Stars, Lens Flare — rendered exposure-relative at evBase</text>
+
+      <!-- Render target -->
+      <rect class="box-accent" x="20" y="106" width="460" height="56"></rect>
+      <text class="title" x="34" y="128">PostProcess 0 Input Target (zero copies · in-place TEXTURE_BINDING)</text>
+      <text class="sub" x="34" y="147">Path 1A: rgba16float (HDR) · Path 1B-ldr: rgba8unorm (Invertible Naka–Rushton)</text>
+
+      <!-- Compute Histogram -->
+      <rect class="box-accent" x="520" y="106" width="280" height="72"></rect>
+      <text class="title" x="534" y="128">Stage 2: WebGPU Compute Histogram</text>
+      <text class="sub" x="534" y="146">4,096 stratified taps (4×4 workgroups)</text>
+      <text class="sub" x="534" y="162">64-bin weighted log2 · ~0.03 ms · 256 B mapAsync</text>
+
+      <!-- Frame-0 prior -->
+      <rect class="box" x="520" y="18" width="280" height="58"></rect>
+      <text class="title" x="534" y="40">Stage 1: Analytical Frustum Prior</text>
+      <text class="sub" x="534" y="58">25 frustum rays (~0.05 ms CPU) · Frame 0 &amp; 1B-zero</text>
+
+      <!-- Metering Evaluator -->
+      <rect class="box" x="520" y="206" width="280" height="64"></rect>
+      <text class="title" x="534" y="228">Stage 3: Histogram Meter Evaluator</text>
+      <text class="sub" x="534" y="246">Space-black rejection · P10–P95 key · P92 highlight</text>
+      <text class="sub" x="534" y="261">Recovers absolute EV via frameEvBase + deltaEv</text>
+
+      <!-- Adaptation Controller -->
+      <rect class="box" x="520" y="298" width="280" height="70"></rect>
+      <text class="title" x="534" y="320">Stage 4: Adaptation Controller</text>
+      <text class="sub" x="534" y="338">EV_ref = 15.0 · Stevens slope · tauUp / tauDown</text>
+      <text class="sub" x="534" y="354">Deadband 0.03 EV → stops requestRender() (0% idle)</text>
+
+      <!-- PostProcess 0 ToneMap -->
+      <rect class="box-accent" x="20" y="206" width="460" height="68"></rect>
+      <text class="title" x="34" y="228">Stage 5 · PostProcess 0: ExposureToneMap (WGSL)</text>
+      <text class="sub" x="34" y="246">Smooth GPU deltaGain = 2^(evBase − evDisplay + compEV) · 0 CPU uploads</text>
+      <text class="sub" x="34" y="262">Naka–Rushton (+ optional Purkinje) | AgX | PBR Neutral | Linear → sRGB</text>
+
+      <!-- Optional Upscaling + Panini -->
+      <rect class="box" x="20" y="302" width="220" height="58"></rect>
+      <text class="title" x="34" y="324">Optional PostProcess 1..N</text>
+      <text class="sub" x="34" y="343">Spatial Upscaling (EASU/RCAS) → Panini</text>
+
+      <!-- Overlay Camera -->
+      <rect class="box" x="260" y="302" width="220" height="58"></rect>
+      <text class="title" x="274" y="324">Virtual Overlay Pass</text>
+      <text class="sub" x="274" y="343">overlayCamera · layerMask 0x10000000</text>
+
+      <!-- Swapchain -->
+      <rect class="box" x="140" y="384" width="220" height="34"></rect>
+      <text class="title" x="184" y="406">Swapchain Display</text>
+
+      <!-- Arrows -->
+      <line class="edge" x1="250" y1="76" x2="250" y2="104" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="250" y1="162" x2="250" y2="204" marker-end="url(#arrow)"></line>
+      <line class="edge-accent" x1="480" y1="134" x2="518" y2="134" marker-end="url(#arrow-accent)"></line>
+      <text class="label" x="484" y="126">2–4 Hz</text>
+      <line class="edge" x1="660" y1="76" x2="660" y2="104" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="660" y1="178" x2="660" y2="204" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="660" y1="270" x2="660" y2="296" marker-end="url(#arrow)"></line>
+
+      <!-- Feedback evDisplay to PostProcess 0 -->
+      <path class="edge-accent" d="M 520 330 L 496 330 L 496 240 L 482 240" marker-end="url(#arrow-accent)"></path>
+      <text class="label" x="415" y="294">evDisplay (60 fps)</text>
+
+      <!-- Rebase evBase back to Scene -->
+      <path class="edge" d="M 800 330 L 812 330 L 812 6 L 250 6 L 250 16" marker-end="url(#arrow)"></path>
+      <text class="label" x="595" y="13">Rebase evBase if |Δ| &gt; 1.5 EV</text>
+
+      <!-- Output to Upscaling/Swapchain -->
+      <line class="edge" x1="130" y1="274" x2="130" y2="300" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="130" y1="360" x2="210" y2="382" marker-end="url(#arrow)"></line>
+      <line class="edge" x1="370" y1="360" x2="290" y2="382" marker-end="url(#arrow)"></line>
+    </svg>
+  </div>
+
+  <h3>Why exposure-relative rendering solves three GPU problems at once</h3>
+  <p>
+    FOSS Earth already scales all physical emitters by <code>1 / whiteLuminance(evBase)</code> before rendering. Keeping that convention avoids three classic HDR rendering pitfalls:
+  </p>
+  <ul>
+    <li><strong>No FP16 overflow or underflow:</strong> Physical radiance spans <code>10⁻⁴ cd/m²</code> (starlight) to <code>10⁹ cd/m²</code> (solar disc), exceeding FP16's <code>[6×10⁻⁵, 65504]</code> range. Exposure-relative values stay centered around <code>[10⁻³, 10³]</code> at every hour.</li>
+    <li><strong>Lossless compatibility with existing shaders:</strong> <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/imagery/terrainLightPlugin.ts"><code>terrainLightPlugin.ts</code></a> and <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/createSkyRuntime.ts"><code>createSkyRuntime.ts</code></a> currently write <code>pow(L_rel, 1/2.2)</code>. In <code>rgba16float</code>, <code>pow(x, 1/2.2)</code> does not clip above <code>1.0</code>, and <code>pow(max(v, 0.0), 2.2)</code> in <code>PostProcess 0</code> recovers unclipped linear <code>L_rel</code> (and extends FP16 dynamic range by 2.2× in log space). Only <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/lensFlareShaders.ts"><code>lensFlareShaders.ts</code></a> currently clamps to <code>[0, 1]</code>, which we unclamp in HDR mode.</li>
+    <li><strong>Zero CPU vertex uploads during smooth adaptation:</strong> Today <code>createSkyRuntime</code> re-encodes and uploads the sky dome's vertex buffer whenever <code>ev100</code> changes. Decoupling <code>evBase</code> from <code>evDisplay</code> lets <code>PostProcess 0</code> apply <code>2^(evBase − evDisplay)</code> at 60 fps in 1 GPU multiply while rebasing <code>evBase</code> only when <code>|evDisplay − evBase| &gt; 1.5 EV</code> or once settled.</li>
+  </ul>
+
+  <h2>3. Stage-by-stage mathematical specification</h2>
+
+  <h3>Stage 1 — Analytical frustum prior (Frame 0 &amp; Path 1B-zero)</h3>
+  <p>
+    Used on <strong>Frame 0 / camera teleports</strong> (so the first rendered frame is immediately within ~1 EV with no blinding flash) and as the standalone meter in <code>analytical</code> (0.00 ms GPU) mode.
+  </p>
+  <ol>
+    <li>Cast a fixed 5×5 stratified ray grid in NDC <code>[-0.85, 0.85]²</code> (25 rays) through the active camera's inverse view-projection matrix to world directions <code>d_i</code>, each carrying its spatial weight <code>w_i</code> from the active metering pattern.</li>
+    <li>Intersect <code>(eyeECEF, d_i)</code> with the Earth sphere (<code>R = ATMOSPHERE.planetRadiusMeters</code>):
+      <ul>
+        <li><strong>Hit Earth at point P (distance s):</strong> Evaluate surface illuminance via O(1) lookup in <code>groundLightTable</code> at <code>μ_sun(P)</code> (plus Moon + <code>nightLuminance</code>) × <code>groundAlbedo / π</code>, attenuated by finite-path transmittance <code>T(s)</code> plus in-scattered airlight <code>L_air(s)</code>.</li>
+        <li><strong>Miss Earth (sky / limb / space):</strong> Sample the already-computed sky dome (or atmosphere radiance) along <code>d_i</code>.</li>
+      </ul>
+    </li>
+    <li>Deposit each ray's <code>(log2(L_i), w_i)</code> into the exact same 64-bin weighted histogram consumed by Stage 3.</li>
+  </ol>
+
+  <h3>Stage 2 — WebGPU compute histogram sensor (<code>exposureHistogram.wgsl</code>)</h3>
+  <ul>
+    <li><strong>Constant O(1) GPU budget (~0.02–0.05 ms):</strong> Dispatch <code>4 × 4</code> workgroups of <code>16 × 16</code> threads = <strong>4,096 stratified taps</strong> across the viewport, independent of display resolution (720p to 5K).</li>
+    <li><strong>Workgroup reduction:</strong> Accumulate into <code>var&lt;workgroup&gt; localBins: array&lt;atomic&lt;u32&gt;, 64&gt;</code> (256 B per workgroup), then issue one atomic add per bin to the global 256-byte storage buffer (1,024 global atomics total).</li>
+    <li><strong>Double-buffered async readback:</strong> Copy 256 bytes into a ring of 2 <code>MAP_READ | COPY_DST</code> staging buffers and call <code>mapAsync</code> without stalling the render queue.</li>
+    <li><strong>Exposure-relative log₂ bins (64 bins):</strong> Bin 0 = underflow (<code>L_rel ≤ 2⁻¹⁰</code>); Bins 1..62 map <code>log2(L_rel) ∈ [-10, +10]</code> at <code>0.3226 EV/bin</code>; Bin 63 = overflow (<code>L_rel ≥ 2⁺¹⁰</code>).</li>
+    <li><strong>Luminance decode per tap:</strong>
+      <ul>
+        <li><strong><code>hdr-gpu</code> (1A):</strong> <code>rgb_lin = pow(max(tex.rgb, 0.0), 2.2)</code> → <code>L_rel = dot(rgb_lin, (0.2126, 0.7152, 0.0722))</code>.</li>
+        <li><strong><code>ldr-gpu</code> (1B-ldr):</strong> Decode sRGB <code>y = pow(tex.rgb, 2.2)</code> and invert Naka–Rushton <code>L_rel = sigma * pow(y / max(1.0 - y, 0.004), 1.0 / n)</code> (recovers ~5–6 stops above <code>sigma</code> from 8-bit).</li>
+      </ul>
+    </li>
+    <li><strong>Virtual-object bypass:</strong> <code>if (tex.a &lt; 0.5) { return; }</code> skips depth-occluded virtual markers in 1 instruction.</li>
+    <li><strong>Spatial weighting (integer weight <code>1..16</code>):</strong>
+      <ul>
+        <li><code>fovea</code> (Human Eye): <code>u32(round(1.0 + 15.0 * exp(-r² / 0.18)))</code></li>
+        <li><code>matrix</code> (Digital Camera): <code>u32(round(4.0 + 12.0 * exp(-r² / 0.65)))</code></li>
+        <li><code>spot</code>: <code>select(0u, 16u, r² &lt; 0.04)</code> (central 20% diameter)</li>
+        <li><code>average</code>: <code>8u</code> uniform</li>
+      </ul>
+    </li>
+    <li><strong>Throttling:</strong> Dispatch at most <code>meterHz</code> times/sec (default <strong>3 Hz</strong>), <strong>only</strong> when a frame rendered and no readback is in flight. Tag each dispatch with <code>frameEvBase</code>.</li>
+  </ul>
+
+  <h3>Stage 3 — Histogram metering evaluator (pure TypeScript)</h3>
+  <p>Converts <code>(bins[64], frameEvBase, config)</code> into <code>{ meteredEv100, keyEv100, highlightEv100, activeShare }</code>:</p>
+  <div class="eq">
+logL_b = log2(whiteLuminance(frameEvBase)) + binRelEv(b)
+
+activeWeight = Σ { bins[b] : 2^(logL_b) ≥ L_spaceFloor }    // L_spaceFloor = 0.001 cd/m²
+activeShare  = activeWeight / totalWeight
+domain       = (activeShare ≥ 0.03) ? activeBins : allBins  // Rejects black space when lit Earth/limb ≥ 3%
+
+logL_key = weightedMean(domain, percentile 10% .. 95%)      // Trims deep shadow + tiny 0.5° Sun disc
+logL_hi  = percentile(domain, 92%)                          // Catches sunlit orbital limb (~15–30% frame)
+
+EV_key   = logL_key + 3.0                                   // ISO 2720 reflected meter (K = 12.5 → 100/12.5 = 8 = 2³)
+EV_hi    = logL_hi  + 3.0 − highlightHeadroom
+EV_meter = max(EV_key, EV_hi)
+  </div>
+
+  <h3>Stage 4 — Perceptual adaptation controller</h3>
+  <p>
+    Replaces the altitude-dependent <code>zenithEv100</code> anchor with a fixed physical daylight reference <code>EV_ref = 15.0</code> (sunny noon). Below <code>EV_ref</code>, adaptation compresses exposure by Stevens' slope <code>α ∈ [0, 1]</code> (so <code>α = 0.75</code> gives <code>L_display ∝ L_scene^0.25</code>, keeping dusk darker than noon as human vision perceives it); above <code>EV_ref</code>, slope is <code>1.0</code> so super-bright scenes never clip:
+  </p>
+  <div class="eq">
+EV_adapted = (EV_meter ≥ 15.0) ? EV_meter : 15.0 − α · (15.0 − EV_meter)
+EV_target  = clamp(EV_adapted, meterRange.min, meterRange.max)
+
+τ          = (EV_target &gt; evDisplay) ? tauUp : tauDown      // Fast pupil/cone brighten; slower dark adaptation
+evDisplay ← EV_target + (evDisplay − EV_target) · exp(−Δt / τ)
+  </div>
+  <ul>
+    <li><strong>Teleport / instant snap:</strong> If <code>τ == 0</code> or the camera teleports (&gt;30° angular jump or &gt;50% altitude jump), snap <code>evDisplay = evBase = EV_target</code> immediately using the Stage 1 prior.</li>
+    <li><strong>Idle settle deadband:</strong> Once <code>|EV_target − evDisplay| &lt; 0.03 EV</code>, snap to <code>EV_target</code>, sync <code>evBase</code> if needed, mark <code>settled = true</code>, and stop calling <code>requestRender()</code> → <strong>0% idle GPU</strong>.</li>
+  </ul>
+
+  <h3>Stage 5 — Photoreceptor &amp; film tone-mapping curves (<code>exposureToneMap.wgsl</code>)</h3>
+  <pre><code>let raw = textureSample(textureSampler, textureSamplerSampler, vUV);
+if (raw.a &lt; 0.5) { return vec4f(raw.rgb, 1.0); } // Depth-occluded virtual object bypass
+
+let lin = pow(max(raw.rgb, vec3f(0.0)), vec3f(2.2)) * uniforms.exposureGain;</code></pre>
+  <p>where <code>exposureGain = pow(2.0, (evBase − evDisplay) + rendererExposureEV)</code>. Four selectable operators:</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Operator</th>
+          <th>Biophysical / optical model</th>
+          <th>Behavior &amp; role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>naka-rushton</code></td>
+          <td>
+            Luminance-domain Michaelis–Menten / Naka–Rushton photoreceptor transduction:<br>
+            <code>Y_out = Y^n / (Y^n + σ^n)</code> (<code>n ≈ 0.85</code>, <code>σ</code> anchored at middle gray) + smooth cone highlight desaturation above <code>Y = 0.8</code> + optional <strong>Purkinje scotopic shift</strong> below <code>0.1 cd/m²</code> using CIE scotopic rod weights <code>(0.06, 0.62, 0.32)</code>.
+          </td>
+          <td><strong>Human Eye.</strong> Unifies Weber–Fechner (logarithmic mid-tones), Stevens' power law (shadows), and smooth highlight roll-off without washing out mid-tone map saturation.</td>
+        </tr>
+        <tr>
+          <td><code>agx</code></td>
+          <td>Troy Sobotka AgX inset matrix → log₂ contrast S-curve (<code>[-12.47, +4.03]</code>) → outset matrix.</td>
+          <td><strong>Digital Camera (Cinematic).</strong> Natural amber-gold to electric-cyan roll-off on orbital sunrises and sunsets without clipped neon hue shifts.</td>
+        </tr>
+        <tr>
+          <td><code>pbr-neutral</code></td>
+          <td>Khronos PBR Neutral: strict <code>1:1</code> linear identity up to <code>0.80</code>, smooth hyperbolic shoulder &amp; highlight desaturation above <code>0.80</code>.</td>
+          <td><strong>Cartographic / Map.</strong> Preserves exact Google 3D Tiles / USGS / OSM map colors in <code>0..0.8</code> while still preventing blown-out white limbs and clouds.</td>
+        </tr>
+        <tr>
+          <td><code>linear</code></td>
+          <td><code>clamp(lin, 0.0, 1.0)</code></td>
+          <td><strong>Photometric / Legacy reference.</strong> Exact current renderer behavior for direct A/B comparison.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>4. Zero-cost exclusion of virtual / non-physical objects</h2>
+  <p>
+    Non-physical 3D elements (compass center sphere, gizmos, route overlays, debug markers) must never skew exposure metering or get dimmed/desaturated by AgX or Naka–Rushton — and must not duplicate scene draw calls:
+  </p>
+  <ul>
+    <li><strong>Always-on-top 3D widgets (compass, HUD gizmos):</strong> Assign <code>mesh.layerMask = OVERLAY_LAYER_MASK</code> (<code>0x10000000</code>); physical world uses <code>WORLD_LAYER_MASK</code> (<code>0x0FFFFFFF</code>). Attach a synchronized <code>overlayCamera</code> (<code>autoClear = false</code>, <code>autoClearDepthAndStencil = false</code>, no post-processes) as the second entry in <code>scene.activeCameras = [mainCamera, overlayCamera]</code>. Every mesh draws <strong>exactly once</strong> — zero duplicate draw calls, completely isolated from metering and tone mapping.</li>
+    <li><strong>Depth-occluded 3D virtual objects (e.g., 3D pins or flight paths behind terrain):</strong> Render inside the main pass (sharing the terrain depth buffer for free) with a sentinel <code>alpha = 0.0</code>. Both the compute histogram (<code>if (tex.a &lt; 0.5) return;</code>) and <code>ExposureToneMap</code> (<code>if (raw.a &lt; 0.5) return vec4f(raw.rgb, 1.0);</code>) bypass them in 1 GPU instruction.</li>
+  </ul>
+
+  <h2>5. Live A/B pipeline modes &amp; post-process ordering</h2>
+  <p>
+    <code>ExposureToneMap</code> attaches at <code>camera._postProcesses[0]</code>, strictly <strong>before</strong>
+    <a href="https://github.com/foss-earth/renderer/blob/main/src/babylon/spatialUpscalingPostProcess.ts"><code>spatialUpscalingPostProcess.ts</code></a>
+    (EASU/RCAS) and
+    <a href="https://github.com/foss-earth/renderer/blob/main/src/babylon/paniniPostProcess.ts"><code>paniniPostProcess.ts</code></a>
+    (which always appends last).
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th><code>sky.exposure.pipeline</code></th>
+          <th>Render target</th>
+          <th>Metering source</th>
+          <th>Relative GPU cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>hdr-gpu</code> (Path 1A)</td>
+          <td><code>rgba16float</code> (8 B/px)</td>
+          <td>In-place WebGPU compute histogram (~0.03 ms) + Frame-0 prior</td>
+          <td>1 FP16 target + 1 tone-map pass (~0.3–1.2 ms); highest fidelity</td>
+        </tr>
+        <tr>
+          <td><code>ldr-gpu</code> (Path 1B-ldr)</td>
+          <td><code>rgba8unorm</code> (4 B/px)</td>
+          <td>In-place WebGPU compute histogram with Naka–Rushton inverse (~0.03 ms) + Frame-0 prior</td>
+          <td>Half VRAM &amp; bandwidth of 1A; tests whether 8-bit invertible is indistinguishable</td>
+        </tr>
+        <tr>
+          <td><code>analytical</code> (Path 1B-zero)</td>
+          <td>None (direct to swapchain)</td>
+          <td>CPU 25-ray frustum meter (~0.05 ms CPU, 0.00 ms GPU)</td>
+          <td>Zero extra RT, zero extra GPU pass; baseline for lowest possible cost</td>
+        </tr>
+        <tr>
+          <td><code>legacy</code> (Pre-photometric A/B)</td>
+          <td>None (direct to swapchain)</td>
+          <td>Pre-photometric altitude-blended meter (<code>evaluateSkyExposure</code> + <code>visibleGroundMeter</code> / <code>orbitalLimbLuminance</code>)</td>
+          <td>Live A/B control against the original exposure behavior without changing <code>sky.exposure.preset</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>6. Camera / eye presets &amp; full parameter catalogue</h2>
+  <p>
+    Presets are thin declarative bundles over the underlying <code>sky.exposure.*</code> settings: selecting a preset writes its bundle, and tweaking any individual knob switches <code>sky.exposure.preset</code> to <code>custom</code>.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Preset</th>
+          <th>Tone operator</th>
+          <th>Meter pattern</th>
+          <th>Adaptation (α)</th>
+          <th>Speed (τ_up / τ_down)</th>
+          <th>EV range</th>
+          <th>Highlight headroom</th>
+          <th>Scotopic Purkinje</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Human Eye</strong></td>
+          <td><code>naka-rushton</code> (n=0.85)</td>
+          <td><code>fovea</code></td>
+          <td><code>0.75</code></td>
+          <td><code>0.35 s / 1.8 s</code></td>
+          <td><code>0.5 .. 16.5</code></td>
+          <td><code>3.8 EV</code></td>
+          <td><code>0.35</code></td>
+        </tr>
+        <tr>
+          <td><strong>Digital Camera (Auto)</strong></td>
+          <td><code>agx</code></td>
+          <td><code>matrix</code></td>
+          <td><code>1.00</code></td>
+          <td><code>0.25 s / 0.35 s</code></td>
+          <td><code>-2.0 .. 17.0</code></td>
+          <td><code>2.8 EV</code></td>
+          <td><code>0</code></td>
+        </tr>
+        <tr>
+          <td><strong>Digital Camera (Manual)</strong></td>
+          <td><code>agx</code></td>
+          <td><code>fixed</code></td>
+          <td>—</td>
+          <td><code>0 s</code> (instant)</td>
+          <td>Fixed <code>ev100</code></td>
+          <td>—</td>
+          <td><code>0</code></td>
+        </tr>
+        <tr>
+          <td><strong>Cartographic / Map</strong></td>
+          <td><code>pbr-neutral</code></td>
+          <td><code>matrix</code></td>
+          <td><code>0.75</code></td>
+          <td><code>0.20 s / 0.40 s</code></td>
+          <td><code>1.0 .. 16.0</code></td>
+          <td><code>3.2 EV</code></td>
+          <td><code>0</code></td>
+        </tr>
+        <tr>
+          <td><strong>Photometric / Linear</strong></td>
+          <td><code>linear</code></td>
+          <td><code>analytical</code></td>
+          <td><code>0.75</code></td>
+          <td><code>0 s</code> (instant)</td>
+          <td><code>1.0 .. 16.0</code></td>
+          <td><code>3.0 EV</code></td>
+          <td><code>0</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Setting ID</th>
+          <th>Kind</th>
+          <th>Choices / bounds</th>
+          <th>Default</th>
+          <th>Panel level</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>sky.exposure.preset</code></td><td>choice</td><td><code>human-eye</code> | <code>digital-camera</code> | <code>manual-camera</code> | <code>cartographic</code> | <code>linear</code> | <code>custom</code></td><td><code>human-eye</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.pipeline</code></td><td>choice</td><td><code>hdr-gpu</code> | <code>ldr-gpu</code> | <code>analytical</code> | <code>legacy</code></td><td><code>hdr-gpu</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.toneOperator</code></td><td>choice</td><td><code>naka-rushton</code> | <code>agx</code> | <code>pbr-neutral</code> | <code>linear</code></td><td><code>naka-rushton</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.meterPattern</code></td><td>choice</td><td><code>fovea</code> | <code>matrix</code> | <code>spot</code> | <code>average</code></td><td><code>fovea</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.mode</code></td><td>choice</td><td><code>metered</code> | <code>fixed</code></td><td><code>metered</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.adaptation</code></td><td>number</td><td><code>0 .. 1</code> (step 0.01)</td><td><code>0.75</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.adaptUpSec</code></td><td>number</td><td><code>0 .. 5 s</code> (0 = instant)</td><td><code>0.35</code></td><td>all</td></tr>
+        <tr><td><code>sky.exposure.adaptDownSec</code></td><td>number</td><td><code>0 .. 10 s</code> (0 = instant)</td><td><code>1.8</code></td><td>all</td></tr>
+        <tr><td><code>sky.exposure.highlightHeadroom</code></td><td>number</td><td><code>0.5 .. 6.0 EV</code> (step 0.1)</td><td><code>3.8</code></td><td>all</td></tr>
+        <tr><td><code>sky.exposure.nakaExponent</code></td><td>number</td><td><code>0.5 .. 1.3</code> (step 0.05)</td><td><code>0.85</code></td><td>all</td></tr>
+        <tr><td><code>sky.exposure.scotopicStrength</code></td><td>number</td><td><code>0 .. 1</code> (step 0.05)</td><td><code>0.35</code></td><td>all</td></tr>
+        <tr><td><code>sky.exposure.meterHz</code></td><td>number</td><td><code>0.5 .. 15 Hz</code></td><td><code>3</code></td><td>all</td></tr>
+        <tr><td><code>sky.exposure.meterRange</code></td><td>range</td><td><code>-12 .. 20 EV</code></td><td><code>0.5 .. 16.5</code></td><td>main</td></tr>
+        <tr><td><code>sky.exposure.ev100</code></td><td>number</td><td><code>-12 .. 20 EV</code></td><td><code>9.7</code></td><td>main</td></tr>
+        <tr><td><code>renderer.exposureEV</code></td><td>number</td><td><code>-16 .. 16 EV</code></td><td><code>0</code></td><td>main</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>7. Telemetry &amp; A/B instrumentation</h2>
+  <p>
+    Expose on <code>SkyEnvironment.exposure</code> and surface via <code>agent:inspect -- state</code> and Diagnostics:
+  </p>
+  <ul>
+    <li><code>requestedPipeline</code>, <code>pipeline</code>, <code>preset</code>, <code>toneOperator</code>, <code>meterPattern</code>, <code>ownsExposureCompensation</code></li>
+    <li><code>evBase</code>, <code>evDisplay</code>, <code>evTarget</code>, <code>meteredEv100</code>, <code>keyEv100</code>, <code>highlightEv100</code>, <code>priorEv100</code></li>
+    <li><code>activeShare</code> (weighted viewport fraction above <code>L_spaceFloor</code>), <code>settled</code></li>
+    <li><code>cost</code>: <code>{ histogramGpuMs, readbackLatencyMs, toneMapGpuMs, rtBytes, dispatches }</code></li>
+  </ul>
+
+  <h2>8. Repository ownership &amp; implementation phases</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>Repository path</th>
+          <th>Responsibility</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Pure metering math &amp; presets</td>
+          <td><a href="https://github.com/foss-earth/sky/tree/main/src"><code>sky/src/exposure/exposureModel.ts</code></a></td>
+          <td>Histogram evaluator, space-black rejection, Stevens adaptation, asymmetric smoothing, preset definitions, 25-ray analytical frustum prior. Zero Babylon imports.</td>
+        </tr>
+        <tr>
+          <td>WebGPU WGSL shaders</td>
+          <td><a href="https://github.com/foss-earth/sky/tree/main/src/babylon"><code>sky/src/babylon/exposureShaders.ts</code></a></td>
+          <td><code>exposureHistogram.wgsl</code> (64-bin compute) and <code>exposureToneMap.wgsl</code> (Naka–Rushton + Purkinje / AgX / PBR Neutral / Linear).</td>
+        </tr>
+        <tr>
+          <td>WebGPU exposure pass</td>
+          <td><a href="https://github.com/foss-earth/sky/tree/main/src/babylon"><code>sky/src/babylon/createExposurePass.ts</code></a></td>
+          <td>Manages <code>PostProcess 0</code> before EASU/Panini, <code>hdr-gpu</code> vs. <code>ldr-gpu</code> targets, compute dispatch, double-buffered 256 B <code>mapAsync</code> readback, idle settle &amp; disposal.</td>
+        </tr>
+        <tr>
+          <td>Sky runtime integration</td>
+          <td><a href="https://github.com/foss-earth/sky/blob/main/src/babylon/createSkyRuntime.ts"><code>sky/src/babylon/createSkyRuntime.ts</code></a></td>
+          <td><code>evBase</code> / <code>evDisplay</code> decoupling, lens-flare HDR unclamp, feeds <code>evDisplay</code> into stars, night lights, and telemetry.</td>
+        </tr>
+        <tr>
+          <td>PostProcess chain &amp; EASU ordering</td>
+          <td><a href="https://github.com/foss-earth/renderer/blob/main/src/babylon/spatialUpscalingPostProcess.ts"><code>renderer/src/babylon/spatialUpscalingPostProcess.ts</code></a></td>
+          <td>Keeps <code>ExposureToneMap</code> at index 0 before <code>EASU</code>/<code>RCAS</code>/<code>Panini</code> and mirrors <code>renderScale</code> onto <code>ExposureToneMap</code>.</td>
+        </tr>
+        <tr>
+          <td>Virtual-object overlay isolation &amp; EV ownership</td>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/babylon/createGlobeRuntime.ts"><code>engine/src/babylon/createGlobeRuntime.ts</code></a>, <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/imagery/terrainLightPlugin.ts"><code>terrainLightPlugin.ts</code></a>, <a href="https://github.com/foss-earth/engine/blob/main/src/visualization/orbitCompass.ts"><code>orbitCompass.ts</code></a></td>
+          <td>Moves non-physical 3D HUD meshes onto <code>overlayCamera</code> (<code>layerMask = 0x10000000</code>) and suppresses double-application of <code>renderer.exposureEV</code> when <code>ExposureToneMap</code> owns tone mapping.</td>
+        </tr>
+        <tr>
+          <td>Settings, Camera panel, telemetry &amp; memory</td>
+          <td><a href="https://github.com/foss-earth/sky/blob/main/src/settings.ts"><code>sky/src/settings.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/app/cameraPanel.ts"><code>app/src/app/cameraPanel.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/agent/host.ts"><code>app/src/agent/host.ts</code></a>, <a href="https://github.com/foss-earth/app/blob/main/src/app/browserRuntime.ts"><code>app/src/app/browserRuntime.ts</code></a></td>
+          <td>Registers parameters and preset/pipeline A/B controls, surfaces live <code>exposure</code> telemetry via <code>agent:inspect -- state</code>, and tracks <code>sky/exposure-rt</code> VRAM.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <ol>
+    <li><strong>Phase 1 — Pure math core + unit tests (Shipped 2026-12-06):</strong> Implemented <a href="https://github.com/foss-earth/sky/blob/main/src/exposure/exposureModel.ts"><code>exposureModel.ts</code></a> and <a href="https://github.com/foss-earth/sky/blob/main/src/exposure/exposureModel.test.ts"><code>exposureModel.test.ts</code></a> (13 tests covering Shots 1–6, Deep Space, Noon Sun, Midnight, Stevens adaptation, asymmetric convergence, and deadband settle).</li>
+    <li><strong>Phase 2 — WebGPU pipelines (<code>hdr-gpu</code>, <code>ldr-gpu</code>, <code>analytical</code>, <code>legacy</code>) + virtual overlay isolation (Shipped 2026-12-06):</strong> Built <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/exposureShaders.ts"><code>exposureShaders.ts</code></a>, <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/createExposurePass.ts"><code>createExposurePass.ts</code></a>, <code>evBase</code>/<code>evDisplay</code> decoupling, HDR lens-flare unclamp, <code>overlayCamera</code> isolation, EASU chain integration, and Camera tab UI.</li>
+    <li><strong>Phase 3 — Live A/B verification &amp; regression tests (Shipped 2026-12-06):</strong> Verified live WebGPU execution (including Google 3D Tiles and all 4 pipelines) plus unit test coverage across <code>sky</code> (205 tests), <code>renderer</code> (T9 chain order), <code>engine</code>, and <code>app</code> (621 tests).</li>
+    <li><strong>Phase 4 (Postponed) — WebGL 2 fallback:</strong> Non-WebGPU engines automatically fall back to <code>analytical</code> (<code>requestedPipeline</code> vs. effective <code>pipeline</code>); dedicated WebGL 2 post-process fallback remains deferred.</li>
+  </ol>
+
+  <h2>9. Acceptance test matrix</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Case</th>
+          <th>Scene / camera pose</th>
+          <th>Pass criteria</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>T1 (Shot 1)</strong></td><td>1.7 km, Sun −3.4° twilight, looking down</td><td>Balanced twilight terrain; smooth continuity into T2 and T3.</td></tr>
+        <tr><td><strong>T2 (Shot 2 climb)</strong></td><td>24 km, Sun −3.4° at surface (camera in direct sun), looking down</td><td>Ground brightness stays within ±0.7 EV of T1 (eliminates the 5.3-stop near-black drop).</td></tr>
+        <tr><td><strong>T3 (Shot 5 nadir)</strong></td><td>887 km, pitch 87° straight down at twilight</td><td>No phantom off-screen limb darkening; meters ground directly.</td></tr>
+        <tr><td><strong>T4 (Shot 6 sunrise)</strong></td><td>424 km, pitch 12° looking directly at Sun + limb</td><td>EV tightens to ~8.5–10.5; limb renders fiery orange-to-cyan gradient in shoulder instead of blown-out white wall.</td></tr>
+        <tr><td><strong>T5 (Deep Space)</strong></td><td>20,000 km, 85% black space + 15% sunlit Earth</td><td>Space floor rejects empty void; sunlit Earth exposed cleanly near EV 14–15.</td></tr>
+        <tr><td><strong>T6 (Noon + Sun corner)</strong></td><td>Ground level, noon, Sun in upper corner</td><td>Top-5% trim ignores tiny solar disc; ground stays sunny-16 without dimming.</td></tr>
+        <tr><td><strong>T7 (Virtual objects)</strong></td><td>Bright white compass / marker centered in dark night scene</td><td>Histogram ignores overlay completely; overlay color unaffected by AgX / Naka–Rushton.</td></tr>
+        <tr><td><strong>T8 (Idle zero-burn)</strong></td><td>Camera stops after panning from dark ground to sunlit limb</td><td>Smoothly converges in ~1–2 s, snaps within 0.03 EV deadband, <code>rendering</code> returns to <code>false</code>.</td></tr>
+        <tr><td><strong>T9 (PostProcess chain)</strong></td><td><code>hdr-gpu</code> with Spatial Upscaling + Panini enabled</td><td><code>ExposureToneMap</code> stays at <code>PostProcess[0]</code> before EASU/RCAS/Panini with no artifacts.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>10. Shipped implementation notes &amp; engineering invariants</h2>
+  <p>
+    Durable implementation lessons discovered and locked with regression tests during the 2026-12-06 WebGPU rollout:
+  </p>
+
+  <div class="warn">
+    <strong>Critical WebGPU invariant — <code>PostProcess 0</code> must keep <code>autoClear = true</code></strong>
+    <code>ExposureToneMap</code> attaches at <code>camera._postProcesses[0]</code>, so its input render target receives the 3D scene directly. Inside Babylon's <code>PostProcess.activate()</code>, <code>autoClear</code> controls whether <code>engine.clear(clearColor, ..., true, true)</code> runs before scene draw. Setting <code>autoClear = false</code> causes WebGPU to begin the render pass with <code>loadOp: "load"</code> and <code>depthLoadOp: "load"</code> — leaving both color and depth uncleared between frames and producing severe hall-of-mirrors smearing and stale depth rejection on non-full-coverage geometry such as Google 3D Tiles (masked on full-coverage raster sky-dome views). <code>ExposureToneMap</code> leaves <code>autoClear = true</code> (matching <code>EASU</code>, <code>RCAS</code>, and <code>Panini</code>), locked by <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/createExposurePass.test.ts"><code>createExposurePass.test.ts</code></a>.
+  </div>
+
+  <ul>
+    <li><strong>Live A/B comparison without preset mutation:</strong> Adding <code>legacy</code> as a 4th choice on <code>sky.exposure.pipeline</code> (exposed at main level in the Camera tab's Sky group) lets users toggle directly between <code>WebGPU HDR</code>, <code>WebGPU LDR</code>, <code>Analytical</code>, and <code>Legacy (existing)</code> while keeping <code>sky.exposure.preset</code> untouched.</li>
+    <li><strong>Exposure compensation ownership (<code>renderer.exposureEV</code>):</strong> When <code>ExposureToneMap</code> is attached (<code>hdr-gpu</code> / <code>ldr-gpu</code>), it applies <code>renderer.exposureEV</code> inside <code>exposureGain = 2^(evBase − evDisplay + rendererExposureEV)</code> and signals <code>onExposureCompensationOwnershipChange(true)</code> through <a href="https://github.com/foss-earth/app/blob/main/src/app/runtimeComposition.ts"><code>runtimeComposition.ts</code></a> so <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/imagery/terrainLightPlugin.ts"><code>terrainLightPlugin.ts</code></a> does not apply exposure compensation twice. In <code>analytical</code> and <code>legacy</code>, ownership returns to <code>engine</code> (<code>ownsExposureCompensation: false</code>).</li>
+    <li><strong>PostProcess chain ordering &amp; EASU render-scale mirroring:</strong> <a href="https://github.com/foss-earth/renderer/blob/main/src/babylon/spatialUpscalingPostProcess.ts"><code>spatialUpscalingPostProcess.ts</code></a> recognizes <code>ExposureToneMap</code> by exact name, attaches <code>EASU</code> at slot 1 immediately after it, and mirrors <code>renderScale</code> onto <code>ExposureToneMap</code> so the scene renders once at internal scale into HDR, tone-maps, then upscales before <code>RCAS</code> and <code>Panini</code> (locked by T9 in <a href="https://github.com/foss-earth/renderer/blob/main/src/babylon/spatialUpscalingPostProcess.test.ts"><code>spatialUpscalingPostProcess.test.ts</code></a>).</li>
+    <li><strong>Async histogram timing &amp; generation guard:</strong> <a href="https://github.com/foss-earth/sky/blob/main/src/babylon/createExposurePass.ts"><code>createExposurePass.ts</code></a> dispatches the 4×4 compute workgroups inside <code>engine.onEndFrameObservable</code> (which WebGPU fires strictly after <code>queue.submit()</code>), tags each readback with <code>frameEvBase</code>, and increments a monotonic <code>generation</code> counter in both <code>destroyPass()</code> and <code>destroyComputeResources()</code> so in-flight <code>mapAsync</code> readbacks from a previous pipeline or disposed pass are silently dropped without stalling <code>inFlight</code>.</li>
+    <li><strong>Memory &amp; telemetry wiring:</strong> <code>SkyEnvironment.exposure.cost</code> is read live from <code>exposurePass.getCost()</code> (with an initial RT byte estimate on attach before the first <code>onApply</code>), tracked as <code>sky/exposure-rt</code> in <a href="https://github.com/foss-earth/app/blob/main/src/app/browserRuntime.ts"><code>browserRuntime.ts</code></a>, and exposed in <code>agent:inspect -- state</code> via <a href="https://github.com/foss-earth/app/blob/main/src/agent/host.ts"><code>app/src/agent/host.ts</code></a>.</li>
+  </ul>
+</body>
+</html>
