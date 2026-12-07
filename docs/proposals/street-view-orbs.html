@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Street View orbs — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.05rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+    }
+    pre code { background: none; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <h1>Street View orbs</h1>
+  <p class="meta">Proposal · 6 December 2026 · Nothing in this document is implemented. The Cloud agreement on the key's project is the binding text; this page records the public terms the design follows.</p>
+
+  <p>
+    Public Google Street View panoramas can sit on the globe the way an owned 360° photograph already does:
+    a direction-aware sphere when the camera is close, and a dot when it is farther.
+    The sphere shader already does the direction part from one equirectangular image.
+    Google's <a href="https://developers.google.com/maps/documentation/tile/streetview">Street View Tiles</a>
+    endpoint is the source that can feed it. Google does not publish a list of every capture,
+    so the dots are the panoramas this visit has already resolved, and the layer runs on the Google photorealistic map.
+  </p>
+
+  <div class="callout">
+    <strong>Display tiles, on the Google map, for this visit</strong>
+    The layer uses the device key in <code>map.source.googleKey</code> and draws only while the globe is in
+    <code>google-tiles</code> mode with no other basemap on screen. Zoom-0 images and the tiles of the panorama
+    someone has entered stay in memory for the current view. They are not prepared into equi-angular cube files,
+    and they are not written into a scene.
+  </div>
+
+  <h2>Intended result</h2>
+  <p>
+    With Google 3D Tiles on and a key saved, a person can turn Street View on from the map source controls.
+    Near the ground, the nearest panoramas appear as the same orbs used for scene photographs. Orbiting one
+    updates the picture from the texture already loaded. Farther panoramas from the same search are dots.
+    Choosing a sprite or a dot flies into that panorama, and the links in its metadata become the steps to the next one.
+    High above the ground, the layer draws nothing and sends no Street View requests.
+    Switching the basemap away from Google drops the textures and stops the requests.
+  </p>
+  <p>
+    The control is off until the person turns it on. A missing key, a rejected session, an empty search, or a quota error
+    leaves the globe as it was.
+  </p>
+
+  <h2>What already exists</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Path</th><th>What it does today</th><th>Role in this proposal</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><a href="https://github.com/foss-earth/app/blob/main/docs/add-image.md">Google 360°</a> in Add image</td>
+          <td>Opens Google's embedded viewer from a Maps link, a panorama id, or a Share → Embed snippet. The app does not download the picture.</td>
+          <td>Stays the way to open one panorama in Google's viewer. It does not become the globe layer.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/sphere-image/blob/main/docs/download-and-import.md">Street View Publish</a></td>
+          <td>An OAuth token for the photo owner downloads that person's original. Preparation then makes a normal scene panorama.</td>
+          <td>Stays the way an owned Google 360° photo becomes a scene. A Maps key cannot do this, and public Street View tiles do not go through it.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/sphere-image/blob/main/src/shaders.ts">Sphere orb shader</a></td>
+          <td>A camera-facing quad. The fragment shader intersects a sphere and samples a cube or an equirectangular image through the photo's pose (<code>SOURCE_EQUIRECT</code>).</td>
+          <td>The sprite. One zoom-0 panorama is enough for every viewing direction.</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/foss-earth/engine/blob/main/src/babylon/createGlobeRuntime.ts">Globe runtime</a></td>
+          <td><code>google-tiles</code> and raster basemaps are whole modes. <code>map.source.basemap</code> selects them. <code>preciseHeight</code> is false in <code>google-tiles</code> mode, because that mesh is not the elevation raster.</td>
+          <td>The layer is allowed only in <code>google-tiles</code> mode. Placement hits that mesh.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The download guide already names a nearby-orb layer and leaves it unimplemented. This page is that design.
+    Thumbnails from the same API are a rectilinear crop at one yaw, pitch, and field of view, at most 250×600.
+    They are the wrong preview: each new heading would be another billed image, and the orb shader would still be sampling a flat picture.
+  </p>
+
+  <h2>What Google returns</h2>
+  <p>
+    Street View imagery, metadata, and thumbnails are methods on the Map Tiles API. The browser already calls that API for photorealistic 3D tiles.
+    Street View uses its own session. Session tokens are for 2D tiles and Street View; the 3D tiles root does not use this session.
+  </p>
+  <ol>
+    <li>
+      Create a session with <code>mapType</code> set to <code>streetview</code>.
+      The token lasts about two weeks (<code>expiry</code> on the response). Creating it is not billed.
+    </li>
+    <li>
+      <code>POST https://tile.googleapis.com/v1/streetview/panoIds</code> with up to 100 <code>{lat, lng}</code> points and a radius in metres (default 50).
+      Each point comes back as one id: the nearest panorama inside that radius, or an empty string.
+      This call is billed.
+    </li>
+    <li>
+      <code>GET https://tile.googleapis.com/v1/streetview/metadata</code> for that id, or for a latitude, longitude, and radius.
+      Metadata is not billed and does not count against the daily tile quota.
+    </li>
+    <li>
+      <code>GET https://tile.googleapis.com/v1/streetview/tiles/{z}/{x}/{y}</code> with the session, key, and <code>panoId</code>.
+      Zoom runs from 0 to 5. Zoom 0 is the whole panorama in one tile. Higher zooms cut the same panorama into a grid.
+    </li>
+  </ol>
+  <p>A metadata response carries the fields the orb needs, and no camera height:</p>
+  <pre><code>{
+  "panoId": "rZ9KeTyhA11i0VppYNzsSg",
+  "lat": 37.420864219339165,
+  "lng": -122.08446528377291,
+  "imageHeight": 6656,
+  "imageWidth": 13312,
+  "tileHeight": 512,
+  "tileWidth": 512,
+  "heading": 94.35,
+  "tilt": 88.39652,
+  "roll": 1.7181772,
+  "imageryType": "outdoor",
+  "date": "2023-01",
+  "copyright": "© 2023 Google",
+  "reportProblemLink": "https://cbks0.googleapis.com/cbk?output=report&amp;panoid=…",
+  "links": [
+    { "panoId": "Yw4pqzA4FEq1qs-BwZSvSQ", "heading": 274.48, "text": "Charleston Rd" }
+  ]
+}</code></pre>
+  <p>
+    <code>heading</code> is the center of the panorama, degrees clockwise from north, in <code>[0, 360]</code>.
+    <code>tilt</code> is the angle from the south pole of the image up to the horizon, in <code>[0, 180]</code>; 90 means the horizon lies on the equator.
+    <code>roll</code> is the clockwise leveling of that horizon, in <code>[0, 360]</code>.
+    Those three become the content rotation the orb shader already applies.
+    The example image is 13312×6656, two to one, in 512-pixel tiles, so the full panorama is a 26×13 equirectangular grid.
+    At zoom 0 the same picture is packed into one square tile with empty space vertically, because the panorama is wider than the tile.
+    The sampler uses the rectangle that holds the picture. The first fetched tile confirms that padding before the UV formula is locked.
+  </p>
+  <p>
+    <code>links</code> is the walk along the street: the next panorama id, the compass heading toward it, and usually the street name.
+    It is how the layer fills in neighbors after a seed search. It is not a catalogue of every panorama in the neighborhood.
+    <code>imageryType</code> is <code>outdoor</code> or <code>indoor</code>. The first build draws <code>outdoor</code>.
+    Google mixes its own cars and public uploads in the same responses; there is no parameter for one source.
+  </p>
+  <p>
+    Panorama ids may be stored. Google also says an id should not be trusted past a session, because a replaced photo gets a new id.
+    This layer keeps ids for the visit and searches from coordinates again on the next visit.
+  </p>
+
+  <h2>Sprites and dots</h2>
+  <p>
+    A sprite is the zoom-0 tile on the existing equirectangular orb. The shader recomputes the visible direction every frame,
+    so moving the globe camera does not request another Street View image.
+    A dot is a discovered outdoor panorama that has metadata and no texture. Drawing it costs no tile request.
+  </p>
+  <p>
+    The set on screen is whatever this visit has resolved. A panorama Google has never returned is absent, including as a dot.
+    There is no coverage overlay to sample.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Choice</th><th>Provisional value</th><th>Reason</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Sprite budget</td>
+          <td>The nearest 8 outdoor panoramas that are at least the existing minimum marker diameter on screen</td>
+          <td>Each sprite is one billed zoom-0 image. Eight is a starting cap. A frame measurement decides whether it rises.</td>
+        </tr>
+        <tr>
+          <td>Dot</td>
+          <td>Any other outdoor panorama still inside the discard radius</td>
+          <td>Position comes from metadata already fetched. No image.</td>
+        </tr>
+        <tr>
+          <td>Search height</td>
+          <td>Camera within 400 m of the photorealistic mesh</td>
+          <td>Above that, a street-radius search does not match the view. The layer sends nothing.</td>
+        </tr>
+        <tr>
+          <td>Discard radius</td>
+          <td>A few hundred metres beyond the sprites</td>
+          <td>Drop ids, metadata, and textures that have left this neighborhood so the visit does not accumulate a city.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    These numbers are development defaults with reasons. They are not measured, and they are not a settings panel.
+    The person-facing control is one switch. A useful name is <code>map.streetView</code>, default off, on the map source section,
+    enabled in the UI when the basemap is Google 3D Tiles and <code>map.source.googleKey</code> is set.
+  </p>
+
+  <h2>Finding panoramas</h2>
+  <p>
+    <code>panoIds</code> answers "what is the nearest panorama to this point?" It does not answer "what panoramas are in this box?"
+    Sampling a dense grid would bill a search for every cell, repeat the same id, and still miss a capture that was never the nearest hit.
+    The walk is the cheaper structure Google actually returns.
+  </p>
+  <ol>
+    <li>While the layer is on and the camera is inside the search height, send one <code>panoIds</code> call whose points cover the ground around the camera. One hundred points is the request maximum.</li>
+    <li>Request metadata for each new id. Skip ids already held.</li>
+    <li>From those panoramas, follow <code>links</code> that fall inside the discard radius. Metadata for each new neighbor is free. Repeat as the camera moves, a small number of hops ahead of the sprites.</li>
+    <li>Keep one record per <code>panoId</code>. An empty search string means that sample missed.</li>
+    <li>Assign zoom-0 fetches to the sprite budget. Everyone else in range is a dot. <code>indoor</code> records are kept out of both.</li>
+    <li>When the camera leaves the search height, or the basemap leaves Google 3D Tiles, cancel outstanding requests and release textures.</li>
+  </ol>
+  <p>
+    A later <code>panoIds</code> call happens when the camera has moved far enough that the previous seeds no longer cover the ground in front of it,
+    and when the person enters an area the link walk has not reached. The link walk is what fills a street. The seed call is what finds the next street.
+  </p>
+
+  <h2>Standing inside one</h2>
+  <p>
+    Choosing a sprite or a dot uses the existing flight into an orb. The opened panorama is an ephemeral source, addressed by <code>panoId</code>,
+    with the pose from metadata. It is not a scene asset and it does not appear in the scene document.
+  </p>
+  <p>
+    The zoom-0 image stays on screen as the fallback, the way a preview cube covers an equi-angular tile set before tiles arrive.
+    The sharp view is a new sampler next to that tiled cube: a direction becomes an equirectangular UV, then a tile <code>x</code>, <code>y</code> at a zoom chosen for the current field of view.
+    Only the tiles that cover the view are requested. <code>links</code> become the steps to neighboring panoramas, with the street name as the label.
+    Leaving the panorama returns to the globe sprites.
+  </p>
+  <p>
+    The immersed view shows that panorama's <code>copyright</code> and its <code>reportProblemLink</code>, with link text such as
+    "Report a problem with this image", in the bottom right of the picture.
+    <a href="https://developers.google.com/maps/documentation/tile/policies">Map Tiles policies</a> require both.
+  </p>
+
+  <h2>Where a panorama sits</h2>
+  <p>
+    Metadata gives latitude and longitude and no altitude. In <code>google-tiles</code> mode the elevation raster is not the surface on screen.
+    Placement is a ray from the ellipsoid center through the snapped coordinate, against the photorealistic mesh, plus an eye offset along the surface normal.
+    The provisional offset is 2.5 m. The outermost hit is the one used. A panorama under a bridge can therefore sit on the deck.
+    Until the mesh has a hit, the panorama stays a dot and is omitted from the sprite budget.
+  </p>
+  <p>
+    The first build skips <code>indoor</code>. Indoor photographs have no floor height in this metadata, and a mesh hit is the roof or the street rather than the room.
+  </p>
+
+  <h2>When the layer is allowed to run</h2>
+  <p>
+    <a href="https://cloud.google.com/maps-platform/terms">Google Maps Platform Terms</a> section 3.2.3(e) says the Google Maps Core Services
+    are not used with or near a non-Google map. The published example is Street View imagery and a non-Google map on the same screen.
+    Photorealistic 3D Tiles are a Google map. The raster basemaps are not.
+  </p>
+  <p>
+    The layer therefore requests and draws only while <code>map.source.basemap</code> is <code>google</code> and the runtime mode is <code>google-tiles</code>.
+    A non-Google raster drawn on top of that mesh is the same screen case, so the layer also stays idle while such an overlay is visible.
+    The switch in the map controls explains that Street View follows the Google map. Turning the basemap away releases the layer immediately.
+  </p>
+  <div class="callout">
+    <strong>European Economic Area billing</strong>
+    For a project billed in the EEA, Google's Map Tiles adjustment says Street View tiles are not used with any map, a Google map included
+    (<a href="https://developers.google.com/maps/comms/eea/map-tiles">Map Tiles API adjustments for EEA customers</a>).
+    The client cannot see the billing country. The owner of an EEA-billed project does not enable this layer on that key.
+  </div>
+
+  <h2>Credits, storage, and quota</h2>
+  <p>
+    The Google Maps logo already required for 3D tiles stays. Street View copyrights are a separate line from the mesh <code>asset.copyright</code> line,
+    so the photographs and the mesh each have their own credit. On the globe, the line lists the copyrights of the panoramas currently drawn.
+    The report link for the panorama under the pointer is available from that credit cluster. The immersed view uses the corner placement above.
+  </p>
+  <p>
+    Image and metadata responses are kept as their <code>Cache-Control</code> and <code>ETag</code> headers allow.
+    The app also holds decoded zoom-0 textures for the sprite budget and the tiles of the open panorama, and drops them at the discard radius.
+    It does not write those bytes into a scene, a prepared panorama, or a file of locations for a later visit.
+    A saved index of what the photographs contain, or a bulk download of a neighborhood, is outside this design.
+    The policies name both as misuse of the content.
+  </p>
+  <p>
+    Published billing, confirmed against the live price list before anyone depends on it:
+  </p>
+  <ul>
+    <li>SKU <code>2A39-565F-B3B0</code>, Map Tiles API: Street View Tiles. Triggers are Street View tiles, thumbnails, and <code>panoIds</code>. Session creation and metadata are not billed.</li>
+    <li>100,000 free events a month, then $2.00 per 1,000 at the first paid tier. The <a href="https://developers.google.com/maps/billing-and-pricing/pricing">price list</a> has the later tiers.</li>
+    <li>Default quota: 15,000 billed Street View or 2D-tile queries a day, and 6,000 a minute, shared by 2D tiles, Street View tiles, thumbnails, and <code>panoIds</code>. Metadata has its own 6,000 a minute and is outside that daily cap. Photorealistic 3D root requests are a different quota.</li>
+  </ul>
+  <p>
+    One zoom-0 sprite is one billed event. A shared project key will not carry a public fly-through of a city.
+    The first build uses the key already stored on the device for 3D tiles, the same pattern as <code>?gkey=</code>.
+    A <a href="tiles-session-grant.md">session grant</a> for this SKU is later work. It is a different bill from a 3D tiles root.
+  </p>
+
+  <h2>Ownership</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Piece</th><th>Repository</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Session, <code>panoIds</code>, metadata, tile fetch, the in-memory set, the basemap gate, the switch, credits</td>
+          <td><a href="https://github.com/foss-earth/app">foss-earth/app</a>, beside the globe. The key remains <code>map.source.googleKey</code> in <a href="https://github.com/foss-earth/engine">foss-earth/engine</a>.</td>
+        </tr>
+        <tr>
+          <td>Equirectangular orb for zoom 0, flight in and out, and the equirectangular tile sampler used inside a panorama</td>
+          <td><a href="https://github.com/foss-earth/sphere-image">foss-earth/sphere-image</a>. Scene documents in <a href="https://github.com/foss-earth/scenes">foss-earth/scenes</a> stay unchanged.</td>
+        </tr>
+        <tr>
+          <td>Mesh hit used as the street height</td>
+          <td><a href="https://github.com/foss-earth/engine">foss-earth/engine</a>, from the mesh already drawn in <code>google-tiles</code> mode.</td>
+        </tr>
+        <tr>
+          <td>This decision record</td>
+          <td>foss-earth/docs, this file.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>First build</h2>
+  <ol>
+    <li>The switch, the <code>streetview</code> session, and the gate on <code>google-tiles</code> with no non-Google overlay.</li>
+    <li>One seed <code>panoIds</code> call and a metadata walk along <code>links</code>, held only for the visit.</li>
+    <li>Zoom-0 sprites up to the provisional budget, dots for the rest, outdoor only, placed on the mesh.</li>
+    <li>Enter one panorama: zoom 0 as the fallback, view tiles from the equirectangular grid, neighbor steps from <code>links</code>, copyright and the report link.</li>
+    <li>Release everything when the switch, the basemap, or the search height says the layer is idle.</li>
+  </ol>
+  <p>
+    Acceptance is a short outdoor walk on Google 3D Tiles with the device key: sprites face the camera from any orbit, dots appear without extra tile requests,
+    entering a panorama shows its credit and report link, a neighbor step loads the next id, and choosing a raster basemap clears the layer.
+    A frame measurement at the sprite budget decides whether eight holds.
+  </p>
+
+  <h2>Out of scope</h2>
+  <ul>
+    <li>Preparing public tiles with <code>foss-earth-prepare-panorama</code>, or saving them into a scene.</li>
+    <li>Changes to the Add image embed, or to the Publish download of an owned original.</li>
+    <li>Indoor panoramas, a floor index, and a height other than the mesh hit plus the eye offset.</li>
+    <li>A stored catalogue of panorama locations, and any use of unofficial <code>cbk</code> tile URLs.</li>
+    <li>Printing, and promotional video. The Map Tiles policies exclude Street View from promotional video.</li>
+    <li>Enabling the layer on an EEA-billed project, or on a non-Google basemap.</li>
+    <li>A hosted wallet for this SKU. Device key first.</li>
+  </ul>
+
+  <h2>Open measurements</h2>
+  <ul>
+    <li>
+      A <code>panoIds</code> body holds up to 100 locations. The SKU calls the trigger "Street View PanoIDs" and the quota counts queries.
+      Whether one HTTP call is one event or one event per location is not stated. Count it on a billing export before treating a seed call as cheap.
+    </li>
+    <li>The zoom-0 tile's empty vertical band, measured on one outdoor panorama, before the UV crop is fixed.</li>
+    <li>The sign of <code>tilt</code> and <code>roll</code> against a panorama whose horizon is known to be level, before the content matrix is fixed.</li>
+    <li>The sprite budget of eight, against frame time on a desktop and a phone, with the Google mesh already drawing.</li>
+    <li>The report link on a small orb. The immersed view has a defined corner. The globe credit cluster is the proposed place for the orb under the pointer, and it should be checked against the policy's "bottom right of the image" line.</li>
+  </ul>
+</body>
+</html>

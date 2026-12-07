@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Satellites — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.05rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+    }
+    pre code { background: none; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <h1>Satellites</h1>
+  <p class="meta">Proposal, not shipped · 6 December 2026 · Owner: a new <code>foss-earth/satellites</code> package. 0SFS draws it and supplies the meshes.</p>
+
+  <p>
+    A Satellites tab lets a person pick a spacecraft and follow it around the Earth they already have.
+    The same positions appear on the FOSS Earth page and in 0SFS. Scrubbing the existing date moves
+    the satellites with the Sun, the stars, and the ground.
+  </p>
+
+  <div class="callout">
+    <strong>Decision</strong>
+    FOSS Earth owns the catalog, the propagation, the Earth-fixed positions, and the tab.
+    0SFS owns one repository per famous spacecraft or per class of spacecraft, as mods, and already
+    owns the coast that carries an aircraft above 100 km. A catalog satellite is traffic. It is not a
+    <code>body</code> mod, and it is not an aircraft.
+  </div>
+
+  <h2>What a person can do</h2>
+  <ul>
+    <li>Open Satellites and see the crewed stations and the bright satellites moving on the globe.</li>
+    <li>Search by name or catalog number, read who operates it, when it launched, and how high it is.</li>
+    <li>Select one. The camera keeps it in frame at the range they chose. One revolution of its ground track is drawn.</li>
+    <li>See a mesh when they are close and a mod supplies one. Far away, a shared shape for that class is enough.</li>
+    <li>In 0SFS, once space is installed, fly the existing coast toward that same position. This proposal does not add engines above 100 km. The <a href="https://github.com/0SFS/space/blob/main/README.md">space plugin</a> already says engines do not push there.</li>
+  </ul>
+
+  <h2>Two populations that stay separate</h2>
+  <p>
+    <code>@0sfs/space</code> is already in the flight. It is an opt-in plugin, absent from the default
+    modpack. Above the Kármán line, 100 km, a two-body coast replaces JSBSim until the aircraft comes
+    back down. <code>body</code> mods are destinations with a gravitational parameter, a radius, a
+    sphere of influence, and a Keplerian orbit. <code>mission</code> mods place the aircraft.
+    The Moon belongs there. The session clock starts at zero, and the Earth angle used by the coast
+    is that clock times a constant sidereal rate
+    (<a href="https://github.com/0SFS/space/blob/main/src/session.ts"><code>thetaAt</code></a>).
+    At the start of a session the inertial and Earth-fixed frames coincide, whatever the real date is.
+  </p>
+  <p>
+    Catalog satellites are the opposite kind of object. There are tens of thousands of them. They have
+    no sphere of influence that matters to an aircraft. Their elements are published, go stale, and
+    are replaced. Their position has to land on the map the sky is already drawing, which uses
+    Greenwich apparent sidereal time from
+    <a href="https://github.com/foss-earth/sky/blob/main/src/solarPosition.ts"><code>greenwichSiderealDeg</code></a>.
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>Body mod</th><th>Catalog satellite</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Examples</td><td>The Moon, a made destination</td><td>ISS, Hubble, a Starlink, a GPS satellite</td></tr>
+      <tr><td>Kind</td><td><code>body</code>, already in <a href="https://github.com/0SFS/mods/blob/main/src/schema.ts"><code>@0sfs/mods</code></a></td><td>New kind <code>satellite</code></td></tr>
+      <tr><td>Motion</td><td>Keplerian elements on the session clock</td><td>Published elements, or a published ephemeris, on the scene clock</td></tr>
+      <tr><td>Gravity</td><td>The coast can enter its sphere of influence</td><td>None. It does not pull the aircraft.</td></tr>
+      <tr><td>Where it is drawn</td><td>0SFS, when that mod is installed</td><td>FOSS Earth and 0SFS</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    Stuffing the ISS into a <code>body</code> mod would put a gravity well on a session clock that
+    does not match the sky. The coast keeps its bodies. The satellite package publishes Earth-fixed
+    positions. If the coast wants one of those in its inertial frame, it converts with the same
+    <code>eciFromEcef</code> it already uses for the aircraft, and the same session angle. Both then
+    share one geographic position. Body mods are left on the session clock.
+  </p>
+
+  <h2>Ownership</h2>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Piece</th><th>Owner</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Catalog snapshot, SGP4, Earth-fixed state, freshness, the tab, generic shapes, orbit line</td>
+        <td>New package <code>@foss-earth/satellites</code>. The host composes the tab, as <code>@foss-earth/weather</code> leaves tab placement to the host.</td>
+      </tr>
+      <tr>
+        <td>Scene time and the sidereal angle</td>
+        <td><a href="https://github.com/foss-earth/sky">foss-earth/sky</a>. The satellite package takes the angle the sky already computed. It does not keep a second Earth rotation.</td>
+      </tr>
+      <tr>
+        <td>Globe camera</td>
+        <td>The host. Following a satellite means the host aims the existing camera at that geodetic point and keeps the user’s range.</td>
+      </tr>
+      <tr>
+        <td>Coast, 100 km handoff, body mods, missions</td>
+        <td><a href="https://github.com/0SFS/space">0SFS/space</a> and <a href="https://github.com/0SFS/mods">0SFS/mods</a>. This proposal adds a conversion from a published Earth-fixed satellite state into the coast frame. It does not retarget the Moon.</td>
+      </tr>
+      <tr>
+        <td>A distinctive mesh, its credit, its dimensions, its pointing law, an optional better ephemeris</td>
+        <td>One 0SFS repository per spacecraft or per class: <code>0SFS/ISS</code>, <code>0SFS/Hubble</code>, <code>0SFS/GPS</code>, <code>0SFS/Starlink</code>, <code>0SFS/cubesat</code>. Discovered like aircraft, through the <a href="https://github.com/0SFS/docs/blob/main/modding.md">mod tab</a>.</td>
+      </tr>
+      <tr>
+        <td>The player’s ship</td>
+        <td>The aircraft, then the coast above 100 km. A later spaceflight sim may give that ship its own thrust. That work is not this package.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    The Earth page has no mod installer. It loads a short pinned list of official satellite repositories
+    by URL, the way fly already depends on <code>0SFS/F-35B</code>. Fly loads the same manifests through
+    the Mods tab once <code>kind: "satellite"</code> exists, and the default modpack pins the same short
+    list. With nothing installed, the package still draws a generic shape from the catalog, so the globe
+    is not empty.
+  </p>
+
+  <h2>Positions</h2>
+  <p>
+    A mean element set is not a position. The package propagates it to the scene time and reports
+    Earth-fixed coordinates. Three sources, in this order for each object:
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Tier</th><th>Source</th><th>Use</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Catalog</td>
+        <td>General perturbations as an Orbit Mean-elements Message, CSV. The public door during development is <a href="https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&amp;FORMAT=csv">CelesTrak <code>gp.php</code></a>. The bytes this project ships come from Space-Track basic SSA, cited, because that is the grant that covers redistribution.</td>
+        <td>Every satellite on the globe. A fresh set is good to kilometers in low orbit. The tab says so.</td>
+      </tr>
+      <tr>
+        <td>Operator, one object</td>
+        <td>NASA’s ISS trajectory, public domain, state vectors every four minutes for fifteen days: <a href="https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt"><code>ISS.OEM_J2K_EPH.txt</code></a>. GPS uses the Coast Guard almanac. A selected Starlink may read one file from <a href="https://starlink.com/public-files/ephemerides/MANIFEST.txt">SpaceX’s public mirror</a>.</td>
+        <td>When the scene time falls inside that file, the selected object uses it. Outside the file, the catalog tier is used and the tab says the position is approximate.</td>
+      </tr>
+      <tr>
+        <td>The player</td>
+        <td>JSBSim below 100 km, the existing velocity-Verlet coast above it.</td>
+        <td>Unchanged by this proposal.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    On 11 July 2026 the catalog passed 100,000. New objects have six-digit numbers. The two-line element
+    format cannot hold them: CelesTrak answers a TLE request for those objects with HTTP 404 and the
+    text <code>No GP data found</code>. The package stores OMM CSV. <code>NORAD_CAT_ID</code> is an
+    integer. The year is four digits. SGP4 runs in a worker. The implementation is a WASM core checked
+    against Vallado’s published test vectors, beside the other WASM cores. A JavaScript propagator is
+    acceptable only as a temporary step in that worker, and only if those vectors pass.
+  </p>
+  <p>
+    CelesTrak also publishes supplemental elements it fits itself, in STK, from operator files. Those
+    fits are useful while developing, and they are the wrong artifact to ship: CelesTrak’s usage policy
+    does not grant redistribution, and the fits are CelesTrak’s product. The ISS mod points at NASA’s
+    file. The GPS mod points at the almanac. A Starlink the user has selected can be fetched from
+    SpaceX for that one catalog number. The constellation at large stays on the catalog tier.
+  </p>
+  <p>
+    Groups already published by CelesTrak, and mirrored by the ingest, include <code>stations</code>,
+    <code>visual</code>, <code>weather</code>, <code>gnss</code>, <code>gps-ops</code>, <code>galileo</code>,
+    <code>beidou</code>, <code>science</code>, <code>amateur</code>, <code>last-30-days</code>,
+    <code>starlink</code>, <code>oneweb</code>, <code>kuiper</code>, and <code>active</code>.
+    Checked on 6 December 2026: <code>stations</code> is 18 objects and about 1 KB;
+    <code>visual</code> is 156 objects and about 10 KB. The Starlink supplemental file that day was
+    about 6,200 objects. SpaceX’s manifest listed about 11,000 ephemeris files. The active catalog is
+    above 10,000. The tab opens on <code>stations</code> and <code>visual</code>. <code>active</code>
+    and <code>starlink</code> load when the user asks for them.
+  </p>
+
+  <h2>Time and frames</h2>
+  <p>
+    SGP4 returns a TEME state. The package turns that into Earth-fixed coordinates with the sky’s
+    apparent sidereal angle and reports geodetic latitude, longitude, and height above the ellipsoid.
+    Height is not height above terrain, and a satellite is never clamped to the ground.
+  </p>
+  <p>
+    TEME and the sky’s true-of-date equator differ by the equation of the equinoxes, on the order of
+    an arcsecond. That is tens of meters at the surface and a few hundred meters at geostationary
+    radius. The globe uses one Earth orientation, the sky’s, and the residual is accepted. Polar motion
+    is omitted on the same grounds. The ISS file is already a geometric state in the mean equator of
+    J2000; interpolating it and applying the same sidereal angle is the phase-4 path, and the tab
+    names the source so a rendezvous is not mistaken for the catalog tier.
+  </p>
+  <p>
+    The scene clock can be set far from an element epoch. Propagation still runs. The tab shows the
+    epoch age and calls the result approximate once the clock is more than a day from the epoch, or
+    the epoch itself is older than a day. An operator file that does not cover the clock falls back
+    to the catalog tier with the same label. Historical dates need archived elements. The first
+    snapshot is current only. A later ingest can keep a dated series. Until it does, the tab says
+    the catalog is the current one.
+  </p>
+  <p>
+    Two pilots, and a live share, must use the same snapshot. The shared state is the snapshot
+    identity (source, retrieval time, content hash) plus the scene time, which sharing already
+    carries. Each client propagates. Clients do not fetch their own elements during a shared session.
+  </p>
+
+  <h2>Attitude</h2>
+  <p>
+    Element sets give position and velocity. They do not say which face points at the Earth.
+    Each satellite mod names a pointing law. The package applies it. The laws in the first version:
+  </p>
+  <ul>
+    <li><code>lvlh</code> — long axis along the velocity, belly toward Earth. Stations, Hubble when no better schedule exists, the default for a payload.</li>
+    <li><code>yaw-steering</code> — nadir, with yaw toward the Sun. Starlink and GNSS.</li>
+    <li><code>orbit-normal</code> — belly toward Earth, long axis along the orbit normal. A geostationary bus.</li>
+  </ul>
+  <p>
+    There is no public real-time attitude for the catalog. The law is the model. The details line
+    says which law is in use.
+  </p>
+
+  <h2>What is drawn</h2>
+  <p>
+    The SATCAT row distinguishes payloads (<code>PAY</code>), rocket bodies (<code>R/B</code>),
+    debris (<code>DEB</code>), and unknown objects. Payloads can take a mesh. Rocket bodies use the
+    generic cylinder. Debris and unknown objects are points. Radar cross section is not a length and
+    is not used to scale a mesh. A mod that knows the bus dimensions supplies those in meters.
+  </p>
+  <p>
+    Docked objects share a parent. The ISS is one station and a crowd of catalog numbers, each with
+    a slightly different element set. Drawing every one stacks copies. The stations group collapses
+    anything CelesTrak marks docked onto the parent, and the parent is the mesh. Visiting vehicles
+    that are free-flying stay selectable.
+  </p>
+  <p>
+    At globe scale the ISS is a few pixels. The package draws instanced generic shapes for the whole
+    loaded group, and swaps in a mod mesh only for objects inside a distance the host sets, starting
+    at a few hundred kilometers of slant range. One selected object also draws its ground track for
+    a single revolution ahead of the scene time, from the same propagator. The track is a line on the
+    ellipsoid, not a ribbon in inertial space.
+  </p>
+
+  <h2>Meshes</h2>
+  <p>
+    There is no open library of ten thousand satellite meshes. Famous civil spacecraft exist as
+    files. The rest are built from published dimensions, one mesh per class, instanced across the
+    catalog numbers that match.
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Source</th><th>What it is for</th><th>Rule</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Meshes authored here from published dimensions</td>
+        <td>Starlink, OneWeb, Kuiper, GPS, a 1U and a 3U cubesat, a GEO box, a rocket body</td>
+        <td>FCC filings and NASA fact sheets supply the numbers. The mesh is original work, AGPL-3.0-only, the same split the F-35B uses between a credited airframe and an original engine.</td>
+      </tr>
+      <tr>
+        <td><a href="https://science.nasa.gov/3d-resources/">NASA 3D Resources</a>, mirrored at <a href="https://github.com/nasa/NASA-3D-Resources">nasa/NASA-3D-Resources</a></td>
+        <td>ISS, Hubble, JWST, Landsat, and other NASA missions, often as GLB</td>
+        <td>The collection’s own README says the files are free and without copyright. NASA’s media rules still forbid using the insignia to imply endorsement. Read each asset for contractor geometry. The ISS “A” GLB is about 39 KB and is only a token. Hubble “B” is about 5 MB and is a chase-camera mesh. Prefer the heavier GLB when the file is actually a spacecraft.</td>
+      </tr>
+      <tr>
+        <td>Sketchfab, CC BY only</td>
+        <td>A single fan model, credited the way <a href="https://github.com/0SFS/F-35B/blob/main/public/0sfs-mod.json">the F-35B manifest</a> credits AF267</td>
+        <td>The default Sketchfab license and anything non-commercial stay out.</td>
+      </tr>
+      <tr>
+        <td><a href="https://github.com/CelestiaProject/CelestiaContent">CelestiaContent</a></td>
+        <td>A list of spacecraft people have modeled</td>
+        <td>Licenses are per file. Import one model after reading its file. Do not import the repository.</td>
+      </tr>
+      <tr>
+        <td>ESA models</td>
+        <td>A few ESA missions</td>
+        <td>Often CC BY-SA. Those files stay in their own repository with their own license notice.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    A satellite manifest is declarative, as an aircraft manifest is. The shape is owned by
+    <code>@foss-earth/satellites</code>. <code>@0sfs/mods</code> gains <code>satellite</code> as a
+    kind and as a content key so the Mods tab can validate and discover it. Topic
+    <code>0sfs-satellite-mod</code>, beside the existing <code>0sfs-mod</code>. One repository is
+    one mesh, not one catalog number. <code>0SFS/Starlink</code> matches a name prefix and covers
+    the constellation. <code>0SFS/ISS</code> lists the parent catalog number and points at NASA’s file.
+  </p>
+<pre><code>{
+  "schemaVersion": 1,
+  "id": "0sfs/iss",
+  "kind": "satellite",
+  "name": "International Space Station",
+  "summary": "Crewed station. NASA trajectory when the clock is inside the file.",
+  "execution": "declarative",
+  "provenance": {
+    "repository": "https://github.com/0SFS/ISS",
+    "owner": "0SFS",
+    "license": "AGPL-3.0-only",
+    "authors": ["0SFS contributors"]
+  },
+  "satellite": {
+    "apiVersion": 1,
+    "noradCatIds": [25544],
+    "attitude": "lvlh",
+    "dimensionsM": { "length": 109, "width": 73, "height": 20 },
+    "mesh": {
+      "path": "iss.glb",
+      "credit": {
+        "artist": "NASA",
+        "note": "GLB from NASA 3D Resources. Insignia removed.",
+        "licence": "Public domain",
+        "sourceUrl": "https://science.nasa.gov/3d-resources/"
+      }
+    },
+    "ephemeris": {
+      "kind": "oem-j2000",
+      "url": "https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt"
+    }
+  }
+}</code></pre>
+  <p>
+    Classified imaging satellites stay on the generic box. Publishing a guessed mesh of one would
+    pretend to a shape the catalog does not contain.
+  </p>
+
+  <h2>The tab</h2>
+  <p>
+    The tab id is <code>satellites</code>. It is a new shared tab, composed by the Earth page and by
+    fly. The <a href="https://github.com/foss-earth/docs/blob/main/docs/proposals/tab-inventory.md">tab inventory</a>
+    of 8 October 2026 does not include it. Panorama hosts hide it with Location, Map, Sky, and Date,
+    because it is a globe layer.
+  </p>
+  <p>The panel has four parts:</p>
+  <ul>
+    <li><strong>Group.</strong> Stations and Bright are on. Weather, GNSS, Science, Amateur, Recent launches, Starlink, and Active are off until chosen. Active and Starlink show a count before they load.</li>
+    <li><strong>Search.</strong> Name or catalog number, against the loaded snapshot. A name query hits the snapshot, not a live server, once the ingest exists.</li>
+    <li><strong>Selection.</strong> Name, international designator, catalog number, owner code, launch date, period, inclination, apogee and perigee, object type, epoch age, which tier produced the position, and which pointing law is applied. A one-line citation sits under it.</li>
+    <li><strong>Follow.</strong> Off by default. On, the host tracks the selection. Turning it off leaves the camera where it is.</li>
+  </ul>
+  <p>
+    The citation for the catalog tier names USSPACECOM basic SSA and the retrieval time of the
+    snapshot. An ISS selection that is inside NASA’s file cites NASA Johnson Trajectory Operations.
+    A GCAT name, if the owner code has been expanded, cites Jonathan McDowell. GCAT is CC-BY and is
+    a vendored table, not a live query. The Union of Concerned Scientists database stopped on
+    1 May 2023 and is not a source.
+  </p>
+
+  <h2>Ingest, licenses, and what is asked of the network</h2>
+  <p>
+    CelesTrak answers a browser on <code>foss-earth.github.io</code> with
+    <code>Access-Control-Allow-Origin: *</code>, so a page can fetch it. That is the wrong production
+    path. Their policy, updated 16 November 2026, asks for one download per update, CSV rather than
+    JSON, and compression. Updates are every two hours. A second download of a large group before the
+    next update returns HTTP 403. The policy names the active list and the Starlink list as the
+    downloads that already cause this. Two products, each with its own visitors, would be that pattern.
+  </p>
+  <p>
+    One scheduled job downloads the groups the tab offers. Browsers and the simulator read the job’s
+    artifact. The artifact records the query, the retrieval time, and a content hash. Cadence is
+    every six hours for the first ingest. Two hours matches the upstream update and can wait until
+    someone is actually chasing a maneuvering satellite.
+  </p>
+  <p>
+    Space-Track’s documentation, as fetched on 6 December 2026, says basic SSA — element sets, the
+    satellite catalog, and decay and reentry data — may be redistributed if cited. The user agreement
+    on the same site still requires prior approval for other transfers. The artifact stays inside the
+    basic set. Supplemental GP files, SOCRATES, and anything that needed an Orbital Data Request stay
+    out. The job holds the Space-Track account. Credentials are not shipped, and they are not shared
+    across people.
+  </p>
+  <p>
+    During development, before that account exists, propagation tests use Vallado’s vectors and a
+    synthetic element. They do not commit a CelesTrak response. CelesTrak remains the place to look
+    a format up, because its CSV uses the OMM field names and its CORS header makes a one-off check easy.
+  </p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Source</th><th>Role</th><th>Constraint checked 6 December 2026</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a href="https://www.space-track.org/documentation">Space-Track</a></td>
+        <td>The snapshot the apps ship</td>
+        <td>Account required. Basic SSA redistribution is documented as allowed with citation. Other products need an Orbital Data Request.</td>
+      </tr>
+      <tr>
+        <td><a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak GP</a></td>
+        <td>Format reference and a development fetch</td>
+        <td>No account. CORS allows the Earth origin. Usage policy forbids repeat downloads. No redistribution grant. Default format is CSV.</td>
+      </tr>
+      <tr>
+        <td><a href="https://celestrak.org/satcat/records.php?CATNR=25544&amp;FORMAT=JSON">CelesTrak SATCAT</a></td>
+        <td>The same catalog fields, joined by catalog number</td>
+        <td>Open CORS. The ISS row returns name, <code>1998-067A</code>, type <code>PAY</code>, ops status <code>+</code>, owner <code>ISS</code>, launch date, and a rough orbit. Owner is a code. GCAT expands it later.</td>
+      </tr>
+      <tr>
+        <td><a href="https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt">NASA ISS OEM</a></td>
+        <td>The ISS when the clock is inside the file</td>
+        <td>HTTP 200. Public domain. Fifteen days, then nothing. Updated about three times a week.</td>
+      </tr>
+      <tr>
+        <td><a href="https://starlink.com/public-files/ephemerides/MANIFEST.txt">SpaceX ephemeris mirror</a></td>
+        <td>One selected Starlink, fetched at use</td>
+        <td><code>starlink.com</code> returns the manifest. <code>api.starlink.com</code> returns 404 for that path. No CORS header, so a browser needs the ingest or a same-origin copy of the one file. About 11,000 files. Do not mirror them into git.</td>
+      </tr>
+      <tr>
+        <td><a href="https://planet4589.org/space/gcat/">GCAT</a></td>
+        <td>Optional owner and manufacturer names</td>
+        <td>CC-BY. Release 1.8.9, data updated 6 December 2026. Vendored with the citation McDowell asks for.</td>
+      </tr>
+      <tr>
+        <td><a href="https://db.satnogs.org/">SatNOGS DB</a></td>
+        <td>Transmitter frequencies, a later layer</td>
+        <td>CC BY-SA 4.0. No CORS header on the API. A snapshot in its own repository, attributed, when a radio layer exists. Share-alike stays on that dataset.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Cost</h2>
+  <p>
+    Propagation of the stations and bright groups is a few hundred SGP4 evaluations when the snapshot
+    loads, then interpolation between samples taken about once a second in the worker. The selected
+    object is sampled often enough that the camera does not step. Drawing uses one instanced mesh per
+    generic shape. Mod meshes load for the selection and for anything inside the near range, and
+    unload when the camera leaves. Starlink, if the user turns it on, is one instanced panel and one
+    uploaded buffer of positions, not thousands of scene nodes.
+  </p>
+  <p>
+    The first snapshot of stations, bright, weather, and GNSS is small. The active catalog is the
+    large download, and it stays behind an explicit choice. The package makes no request on the first
+    frame. The tab loads its snapshot when it is opened, which matches the way later features stay
+    off the startup path.
+  </p>
+
+  <h2>Phases</h2>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Phase</th><th>Done when</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1. Propagator</td>
+        <td>A worker turns an OMM record into an Earth-fixed state at a scene time, using the sky’s sidereal angle. Vallado’s test vectors pass. A synthetic element is the only fixture. Catalog numbers above 99999 round-trip.</td>
+      </tr>
+      <tr>
+        <td>2. Tab on the Earth page</td>
+        <td>Stations and Bright are drawn with generic shapes. One selection can be followed. The ground track is one revolution. The details line shows the SATCAT fields and the epoch age. Docked station objects collapse onto the parent. The citation is visible. A clock set a week away is labeled approximate.</td>
+      </tr>
+      <tr>
+        <td>3. Shared snapshot</td>
+        <td>One job, one Space-Track account, writes the groups the tab offers. Both apps read that artifact. A second browser does not contact CelesTrak or Space-Track. A shared session carries the snapshot hash.</td>
+      </tr>
+      <tr>
+        <td>4. Meshes and the ISS file</td>
+        <td><code>kind: "satellite"</code> validates in <code>@0sfs/mods</code>. <code>0SFS/ISS</code> shows a real mesh and uses NASA’s file inside its fifteen days. <code>0SFS/Starlink</code> is one mesh on the constellation. The Earth page and fly pin those two plus a cubesat. Generic shapes remain when a mod is absent.</td>
+      </tr>
+      <tr>
+        <td>5. The same point in the coast</td>
+        <td>With <code>0SFS/space</code> installed, an aircraft above 100 km and the selected satellite share an Earth-fixed position. The conversion uses <code>eciFromEcef</code> and the session angle. A body mod’s orbit is unchanged. Engines still do not push.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p>
+    Phase 2 may use a hand-built snapshot of the two small groups if the Space-Track account is not
+    ready, provided the file’s provenance is the basic SSA grant and the citation is in the repo.
+    Phase 2 does not wait on meshes. Phase 5 does not wait on Starlink.
+  </p>
+
+  <h2>Left out</h2>
+  <ul>
+    <li>Thrust, rendezvous guidance, and docking. The coast can be pointed at a satellite. It cannot chase one under power.</li>
+    <li>Conjunction screening, decay alerts, and pass predictions for a street address. The ground track is the selection’s path, not a visibility forecast.</li>
+    <li>Debris as meshes, and a default view of the full active catalog.</li>
+    <li>SatNOGS frequencies, until a radio layer has a reason to exist.</li>
+    <li>Heliocentric probes. JWST and similar missions are not Earth satellites. A mesh repository can wait until a propagator other than SGP4 exists for them.</li>
+    <li>Replacing <code>body</code> mods, the session clock, or the 100 km handoff.</li>
+  </ul>
+
+  <h2>Acceptance</h2>
+  <ul>
+    <li>At the scene time, the ISS ground point from the catalog tier stays on the map when the sky’s time is scrubbed, and it moves with the ground track rather than with the stars.</li>
+    <li>An element whose catalog number is 100000 or above propagates from OMM. A TLE-only path is not the one the tab uses.</li>
+    <li>Two clients with the same snapshot hash and the same scene time agree on the selected satellite’s Earth-fixed position to within a meter of interpolation error.</li>
+    <li>Opening the tab does not request CelesTrak or Space-Track from the browser.</li>
+    <li>Turning on Starlink adds one instanced draw, not one node per satellite.</li>
+    <li>Removing the ISS mod leaves a generic shape at the same position. Removing the space plugin leaves the tab and the globe unchanged.</li>
+    <li>A docked module is not a second station beside the ISS.</li>
+  </ul>
+</body>
+</html>
