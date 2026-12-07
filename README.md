@@ -31,6 +31,7 @@ Durable guides and rules.
 - [UI layout](docs/ui-layout.md)
 - [Render on demand](docs/render-on-demand.md)
 - [Development](docs/development.md)
+- [Dev server cold-start reliability and first paint](docs/dev-cold-start.html): linked-source Vite scanning, live boot-terminal dev status, non-blocking dev provenance, Vite 8 gotchas, and `npm run check:cold-start`
 - [Testing as an agent](docs/agent-testing.md): desktop, phone and tablet shots with touch steps, and the VR headset emulator and its checks
 - [WebAssembly cores](docs/webassembly-cores.md): the TypeScript and Rust twins, where each lives, the apps' execution settings and the toolchain
 - [Read previous agent conversations](docs/agent-conversations.md): local Claude/Codex JSONL reader, session discovery, search and bounded excerpts

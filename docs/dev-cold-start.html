@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dev server cold-start reliability and instant first paint — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.85rem 1rem;
+      overflow-x: auto;
+    }
+    pre code { background: none; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Dev server cold-start reliability and instant first paint</h1>
+    <p class="meta">Applies across <strong>foss-earth</strong>, <strong>0SFS</strong>, and <strong>UMN-VR</strong> · Updated 2026-12-07</p>
+  </header>
+
+  <p>
+    Opening a freshly started Vite dev server (especially with an empty optimizer cache via <code>npm run dev -- --force</code>)
+    must render the dark boot terminal immediately, explain why the app is waiting while Vite scans and pre-bundles
+    dependencies, and transition into the running 3D app on a single navigation with zero HTTP <code>504</code> reloads.
+  </p>
+
+  <div class="callout">
+    <strong>Regression gate</strong>
+    Run <code>npm run check:cold-start</code> from <code>foss-earth/app</code>
+    (<a href="https://github.com/foss-earth/app/blob/main/scripts/validation/dev-cold-start.mjs">scripts/validation/dev-cold-start.mjs</a>).
+    It launches headless Chrome <em>before</em> Vite listens, navigates immediately during <code>--force</code> optimization,
+    and asserts <code>bootVisibleMs &lt;= 1000</code>, live dev-server waiting feedback, 1 navigation, 0 HTTP <code>504</code>/error
+    responses, 0 boot failures, and 0 mid-load Vite re-optimizations.
+  </div>
+
+  <h2>Root causes and permanent invariants</h2>
+
+  <h3>1. Linked workspace dependency discovery (<code>localSource.ts</code>)</h3>
+  <ul>
+    <li>
+      <strong>Cause of cold-start <code>504 Outdated Optimize Dep</code> reloads:</strong>
+      Previously, <a href="https://github.com/foss-earth/app/blob/main/vite/localSource.ts">vite/localSource.ts</a> placed linked
+      workspace packages in <code>optimizeDeps.exclude</code>. Vite's initial dependency scanner skips excluded specifiers, so
+      third-party dependencies imported only inside linked checkouts (28 of 38 pre-bundled deps in FOSS Earth) were discovered
+      lazily mid-load, triggering re-optimizations, <code>504</code> responses, and page reloads.
+    </li>
+    <li>
+      <strong>Invariant:</strong> Do not put linked source checkouts in <code>optimizeDeps.exclude</code>. Instead, resolve
+      linked package <code>exports</code> directly to their canonical real checkout paths outside <code>node_modules</code> in
+      <code>resolveId</code> so Vite's scanner walks them up front during <code>scanProcessing</code>.
+    </li>
+  </ul>
+
+  <h3>2. Live dev startup status and deferred module boot (<code>@g-ai/3d-ui</code>)</h3>
+  <ul>
+    <li>
+      <strong>Cause of "frozen" boot screen and permanent download failure:</strong>
+      Vite logs <code>[optimizer] scanning dependencies...</code> with no completion line, serves <code>index.html</code>
+      immediately while optimization is still running, and leaves the dev boot terminal with <code>graph = null</code> (stuck at
+      0%). Meanwhile, <code>&lt;script type="module" src="/src/main.tsx"&gt;</code> immediately fired hundreds of requests into
+      an active optimizer; any transient <code>504</code> tripped the fatal error handler and locked the page until manual reload.
+    </li>
+    <li>
+      <strong>Invariant:</strong> In dev mode only (0 bytes added to production builds),
+      <a href="https://github.com/g-ai/3d-ui/blob/main/vite/index.mjs"><code>bootTerminal()</code></a> exposes
+      <code>/__foss-earth/dev-status</code> (JSON) and <code>/__foss-earth/dev-status/stream</code> (SSE), logs
+      <code>[optimizer] dependencies ready (N pre-bundled in X.X s)</code> on completion, defers external app module scripts
+      while Vite is scanning or pre-bundling, and inlines
+      <a href="https://github.com/g-ai/3d-ui/blob/main/src/browser/bootDevStatus.ts"><code>bootDevStatus.ts</code></a> to render
+      live reasons, elapsed time, and an animated progress bar. Once Vite reports <code>ready</code>, deferred entry scripts
+      launch cleanly on the same navigation. Transient mid-load <code>504</code>/restart errors wait and auto-reload within a
+      bounded retry budget, while real HTTP/compile errors surface the actual status and Vite server error.
+    </li>
+  </ul>
+
+  <h3>3. Instant HTML TTFB and non-blocking dev provenance (<code>@foss-earth/about/vite</code> &amp; <code>@g-ai/3d-ui/vite</code>)</h3>
+  <ul>
+    <li>
+      <strong>Cause of 2–3 second blank white screen:</strong>
+      <a href="https://github.com/foss-earth/about/blob/main/src/vite/builtFrom.ts"><code>builtFrom()</code></a> previously ran
+      <code>describeBuild()</code> synchronously inside <code>transformIndexHtml</code> on every dev <code>GET /app/</code>
+      request, spawning ~143 synchronous <code>execFileSync("git", ...)</code> subprocesses across ~21 linked checkouts
+      (blocking the event loop for 2.2–3.1 s before the first byte of HTML left the server and starving Vite's optimizer).
+      <code>bootTerminal()</code> and <code>browserRecovery()</code> also transpiled their inline TypeScript lazily on the
+      first HTML request (~130 ms).
+    </li>
+    <li>
+      <strong>Invariant:</strong> Never run synchronous Git scans or lazy TypeScript transpilations on the dev HTML request path.
+      In a live dev server, <code>builtFrom()</code> scans checkouts asynchronously in parallel via <code>execFile</code>,
+      caches the tree (30 s TTL with background refresh), serves <code>/__foss-earth/built-from.json</code>, and on a cold
+      request before the scan finishes embeds a valid minimal <code>BuiltFrom</code> placeholder plus a background fetch that
+      hydrates <code>#foss-earth-built-from</code> before React mounts. <code>bootTerminal()</code> and
+      <code>browserRecovery()</code> pre-warm their inline transpilation cache in <code>configureServer</code>.
+    </li>
+  </ul>
+
+  <h2>Vite 8 implementation gotchas</h2>
+  <ul>
+    <li>
+      <strong><code>reflexServer</code> proxy identity:</strong>
+      In Vite 8, <code>configureServer(server)</code> receives Vite's <code>reflexServer</code> <code>Proxy</code>, whereas
+      <code>transformIndexHtml(html, ctx)</code> passes the unwrapped internal server in <code>ctx.server</code>. Looking up
+      per-server state only via <code>WeakMap.get(ctx.server)</code> misses; keep a plugin-instance closure fallback.
+    </li>
+    <li>
+      <strong>HTTP/2 SSE headers:</strong>
+      Vite 8 HTTPS uses Node's <code>http2.createSecureServer</code>. Setting <code>connection: keep-alive</code> on SSE
+      responses triggers Node <code>UnsupportedWarning</code>; only set it when <code>(req.httpVersionMajor ?? 1) &lt; 2</code>.
+    </li>
+    <li>
+      <strong>Compiled plugin entry points:</strong>
+      App dev startup invokes Vite with <code>--configLoader native</code> (without <code>--conditions=source</code>), so
+      <code>@foss-earth/about/vite</code> resolves to <code>dist/vite/index.js</code>. Rebuild <code>foss-earth/about</code>
+      after editing its Vite plugin sources.
+    </li>
+  </ul>
+
+  <h2>Measured cold-start results (2026-12-07)</h2>
+  <p>Measured with <code>npm run check:cold-start</code> on macOS with an empty optimizer cache (<code>--force</code>):</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th>Before dev-TTFB fix</th>
+        <th>After</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>GET /app/</code> HTML TTFB (cold)</td>
+        <td>2,177–3,093 ms</td>
+        <td>35 ms (4–5 ms warm)</td>
+      </tr>
+      <tr>
+        <td>Boot terminal visible (<code>#foss-earth-boot</code>)</td>
+        <td>2,213 ms</td>
+        <td>60 ms</td>
+      </tr>
+      <tr>
+        <td>Total cold start to live globe (<code>readyMs</code>)</td>
+        <td>7,763 ms</td>
+        <td>4,483 ms</td>
+      </tr>
+      <tr>
+        <td>Navigations / HTTP <code>504</code>s / mid-load re-optimizations</td>
+        <td>1 / 0 / 0 (originally 2+ reloads)</td>
+        <td>1 / 0 / 0</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Local verification</h2>
+  <pre><code>cd ~/gh/foss-earth/app &amp;&amp; npm run check:cold-start
+cd ~/gh/foss-earth/app &amp;&amp; npm run dev -- --force</code></pre>
+</body>
+</html>
