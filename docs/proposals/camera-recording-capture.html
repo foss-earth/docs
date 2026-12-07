@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Camera recording, playback, and frame/video capture — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    h3 { font-size: 1.05rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      overflow-x: auto;
+    }
+    pre code { background: none; padding: 0; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <h1>Camera recording, playback, and frame/video capture</h1>
+  <p class="meta">Implemented specification &amp; design record for the app's Record tab · Updated 2026-12-06</p>
+
+  <p>
+    Visual and rendering bugs in a 3D globe — such as an exposure flash that only appears when spinning
+    eastward across the day/night terminator, or a LOD pop along a specific glide trajectory — are hard to
+    reproduce from a static coordinate alone. This feature adds a self-contained <strong>Record</strong> tab
+    (<code>host:record</code>) and programmatic hooks for recording exact camera motion with per-frame
+    telemetry, replaying saved tracks reproducibly (real-time or deterministic fixed-dt), and capturing
+    rendered frames into a compressed frame archive (<code>.zip</code>) or variable-frame-rate video
+    (<code>.mp4</code>, with <code>MediaRecorder</code> fallback) without ever emitting duplicate frames.
+  </p>
+
+  <div class="callout">
+    <strong>Zero startup cost and zero idle overhead</strong>
+    Like <a href="live-sharing.html">Live sharing</a> (<code>host:share</code>), the recorder loads on demand
+    via <code>defineLazyFeature</code> (<code>id: "camera-recorder"</code>, <code>prefetch: "intent"</code>,
+    <code>tabs: ["host:record"]</code>; lazy chunk ~17.3 kB gzip). While idle, no
+    <code>onBeforeRenderObservable</code>, <code>onAfterRenderObservable</code>, or
+    <code>onEndFrameObservable</code> listeners are attached, no timers run, and no offscreen canvases,
+    encoders, or frame buffers are allocated.
+  </div>
+
+  <h2>1. Architecture &amp; Module Layout</h2>
+  <p>
+    All recording, playback, pacing, ZIP archiving, MP4 muxing, and UI logic lives under
+    <a href="https://github.com/foss-earth/app/tree/main/src/record"><code>app/src/record/</code></a>,
+    wired into <a href="https://github.com/foss-earth/app/blob/main/src/app/createGlobeApp.ts"><code>createGlobeApp.ts</code></a>
+    as a host tab and optional agent bridge port:
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>Responsibility</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>src/record/index.ts</code></td>
+          <td>Thin eager shell registered as <code>host:record</code>; lazy-loads <code>feature.ts</code> on tab open or programmatic agent call, and manages the optional HUD bar indicator chip (off by default).</td>
+        </tr>
+        <tr>
+          <td><code>src/record/track.ts</code></td>
+          <td>Versioned <code>foss-earth.camera-track</code> (v1) types, JSON &amp; NDJSON serialization/parsing, strict validation, sensitive-setting &amp; API-key redaction, shortest-arc angle unwrapping, and ECEF/geodetic interpolation.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/pacer.ts</code></td>
+          <td>Strict no-duplicate <code>FrameCapturePacer</code> driven exclusively by newly rendered frames, with phase-locked decimation, pause/resume gap exclusion, and idle/slowdown reset.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/zip.ts</code></td>
+          <td>Zero-dependency PKZIP writer (IEEE CRC-32, <code>STORE</code> method 0, UTF-8 filenames, path traversal &amp; duplicate-entry rejection) packaging compressed frames, <code>manifest.json</code>, and <code>camera-track.json</code> into one downloadable <code>Blob</code>.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/mp4Muxer.ts</code></td>
+          <td>Zero-dependency fast-start ISO BMFF (<code>.mp4</code>) muxer for H.264 (<code>avc1</code>) WebCodecs chunks with native variable-frame-duration <code>stts</code> entries and Annex-B / AVCC conversion.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/capture.ts</code></td>
+          <td>WebGPU/WebGL end-of-frame canvas blitter (<code>onEndFrameObservable</code>) with 2-canvas ping-pong staging pool, bounded async image encoder (WebP/JPEG/PNG), WebCodecs <code>VideoEncoder</code> pipeline, and <code>MediaRecorder</code> (<code>captureStream(0)</code> + <code>requestFrame()</code>) fallback.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/controller.ts</code></td>
+          <td>Recording, playback (real-time, fixed-dt deterministic stepping with optional wait-for-tiles, single-sample stepping, loop, speed), sky date/time restoration, temporary settings snapshot restoration, and live/playback capture orchestration.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/panel.ts</code> &amp; <code>record.css</code></td>
+          <td>Tab UI inside <code>host:record</code> (Record, Playback, Export sections) following shared <code>@g-ai/3d-ui</code> control classes and light/dark themes.</td>
+        </tr>
+        <tr>
+          <td><code>src/record/feature.ts</code></td>
+          <td>Lazy entry point binding <code>controller.ts</code> and <code>panel.ts</code> to app ports.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>2. UI Placement &amp; Controls</h2>
+  <ul>
+    <li><strong>Tab placement:</strong> Registered as <code>host:record</code> with label <strong>Record</strong> via <code>hostTabs</code> alongside <code>host:navigation</code> and <code>host:share</code>.</li>
+    <li><strong>Status indicator (tab-only default + opt-in HUD chip):</strong> By default, recording and playback status stays inside the <strong>Record</strong> tab (no extra HUD clutter or floating overlay). An opt-in toggle in the Record tab (<em>Show HUD bar chip while recording or playing</em>, off by default, persisted under <code>foss-earth.record.hud-indicator</code> in <code>localStorage</code>) enables a compact HUD bar chip (<code>#recordHudChip</code>) that is inserted into the HUD bar only while actively recording or playing back, displaying elapsed time / state and clicking to open the Record tab.</li>
+    <li><strong>Record section:</strong> Start / Pause / Resume / Stop / Clear; live readout of state, elapsed time, camera sample count, rendered frames vs. captured frames, and capture buffer size; capture mode (<em>Camera only</em>, <em>Camera + Frames (ZIP)</em>, <em>Camera + Video (MP4)</em> — camera movement is always recorded alongside visual capture, defaulting to <em>Camera + Video (MP4)</em> with no redundant simultaneous frames+video double-encoding); target capture FPS (<code>60</code>, <code>30</code>, <code>15</code>, <code>10</code>, <code>5</code>, or custom <code>1–120</code>); max edge resolution (<code>Native</code>, <code>1280</code>, <code>960</code>, <code>720</code>); frame image format &amp; quality (<code>WebP</code>, <code>JPEG</code>, <code>PNG</code>, shown only in <em>Camera + Frames (ZIP)</em> mode); and <em>Record sky &amp; exposure telemetry</em> toggle. Max FPS and resolution cap hide automatically in <em>Camera only</em> mode.</li>
+    <li><strong>Playback section:</strong> Import <code>.json</code> or <code>.ndjson</code> track; Play / Pause / Stop; interactive timeline scrubber with <code>t / duration</code>; speed selector (<code>0.25×</code>, <code>0.5×</code>, <code>1×</code>, <code>2×</code>, <code>4×</code>); Loop toggle; Previous / Next sample single-step buttons; timing mode (<em>Recorded timing</em> vs. <em>Fixed-dt step</em> with step ms and optional <em>Wait for tiles before advancing</em>); <em>Restore recorded sky date &amp; time</em> (enabled by default); <em>Apply recorded camera/exposure settings during playback</em> (opt-in toggle, restoring prior settings automatically on stop); and <strong>Capture during playback</strong> to re-render any loaded track into ZIP frames or MP4 video (auto-switching from <em>Camera only</em> to <em>Camera + Video (MP4)</em> if needed).</li>
+    <li><strong>Export section:</strong> Download buttons for <strong>Track (.json)</strong>, <strong>Track (.ndjson)</strong>, <strong>Frames (.zip)</strong>, and <strong>Video (.mp4 / .webm)</strong> with live browser encoder capability readout.</li>
+  </ul>
+
+  <h2>3. Camera Track Schema (<code>foss-earth.camera-track</code> v1)</h2>
+  <p>
+    Tracks are human-readable JSON (or NDJSON with a header line followed by one sample per line). Each sample
+    stores both the exact Babylon ECEF orbit state from
+    <a href="https://github.com/foss-earth/engine/blob/main/src/babylon/navigationCamera.ts"><code>captureNavigationSnapshot()</code></a>
+    and the geodetic <a href="https://github.com/foss-earth/engine/blob/main/src/view.ts"><code>GlobeViewState</code></a>:
+  </p>
+
+  <pre><code>{
+  "schema": "foss-earth.camera-track",
+  "version": 1,
+  "metadata": {
+    "recordedAtIso": "2026-12-06T22:00:00.000Z",
+    "appBuild": "0.1.0",
+    "rendererMode": "webgpu",
+    "viewport": { "width": 1440, "height": 900, "devicePixelRatio": 2 },
+    "skyTime": { "mode": "fixed", "date": "2026-06-21", "utcHours": 18.5, "utcMs": 1782066600000 },
+    "settingsSnapshot": { "sky.model": "dome", "sky.exposure.pipeline": "hdr-gpu" },
+    "durationMs": 6420.5,
+    "sampleCount": 385,
+    "renderedFrameCount": 385
+  },
+  "samples": [
+    {
+      "i": 0,
+      "tMs": 0,
+      "dtMs": 0,
+      "renderFrame": 0,
+      "camera": { "center": [6378137, 0, 0], "yaw": 0, "pitch": 0.45, "radius": 2500000, "fov": 1.0472 },
+      "view": { "latDeg": 0, "lonDeg": 0, "headingDeg": 0, "pitchDeg": 64.22, "zoomMeters": 2500000 },
+      "telemetry": {
+        "fps": 60,
+        "utcMs": 1782066600000,
+        "sunElevationDeg": -1.4,
+        "ev100": 4.2,
+        "meteredEv100": 3.8,
+        "adaptedEv100": 4.2,
+        "evTarget": 3.8,
+        "evDisplay": 4.2,
+        "activeShare": 0.41,
+        "settled": false,
+        "exposureHeld": null
+      }
+    }
+  ]
+}</code></pre>
+
+  <h3>Coordinate representation &amp; interpolation</h3>
+  <ul>
+    <li><strong>ECEF orbit + geodetic dual storage:</strong> Playing back via <code>restoreNavigationSnapshot</code> uses 3D ECEF <code>center</code> interpolation, which never suffers antimeridian (±180° longitude) jumps or polar singularities. <code>yaw</code> interpolates along the shortest arc modulo <code>2π</code>; <code>pitch</code> and <code>fov</code> interpolate linearly; <code>radius</code> interpolates in log-space (<code>exp(lerp(log(r₀), log(r₁), s))</code>) for perceptually even zoom speed.</li>
+    <li><strong>Geodetic fallback:</strong> If an imported track omits <code>camera</code> (e.g., hand-authored by an agent or script with only <code>view</code>), playback smoothly interpolates <code>latDeg</code>, shortest-arc <code>lonDeg</code> (mod 360°), shortest-arc <code>headingDeg</code> (mod 360°), <code>pitchDeg</code>, and log-space <code>zoomMeters</code>, applying them through <code>setViewState()</code>.</li>
+    <li><strong>Settings redaction:</strong> Any setting marked <code>sensitive</code>, matching <code>isSensitiveSettingId()</code> (API keys, tokens, credentials), or carrying a string value matching a Google API key pattern (<code>/AIza[0-9A-Za-z_-]{20,}/</code>) is stripped from <code>settingsSnapshot</code> on export and ignored on import.</li>
+  </ul>
+
+  <h2>4. Strict No-Duplicate Frame Pacing &amp; WebGPU Capture</h2>
+  <p>
+    FOSS Earth uses demand-driven rendering (<a href="../render-on-demand.md">Render on demand</a>): when the
+    camera stops and no animation or tile stream requests frames, the render loop stops completely. Frame
+    capture therefore never runs on a wall-clock timer (<code>setInterval</code> or standalone
+    <code>requestAnimationFrame</code>). Instead, it hooks <code>engine.onEndFrameObservable</code> so only
+    newly rendered frames are ever considered.
+  </p>
+
+  <h3>No-duplicate pacing algorithm (<code>FrameCapturePacer</code>)</h3>
+  <p>
+    Let <code>targetFps &gt; 0</code> and <code>intervalMs = 1000 / targetFps</code>, with jitter tolerance
+    <code>EPS_MS = 0.5</code> ms (so a 60 Hz display delivering frames at 16.5–16.7 ms hits every frame at a
+    60 FPS target):
+  </p>
+  <ol>
+    <li>On the first rendered frame at monotonic timestamp <code>nowMs</code>: capture immediately, set
+      <code>nextDueMs = nowMs + intervalMs</code>, and record <code>dtRenderMs = 0</code>,
+      <code>dtCaptureMs = 0</code>.</li>
+    <li>On each subsequent rendered frame at <code>nowMs</code>:
+      <ul>
+        <li>Always update <code>dtRenderMs = nowMs - lastRenderMs</code> and increment <code>renderFrame</code>.</li>
+        <li>If <code>nowMs + EPS_MS &lt; nextDueMs</code>: <strong>skip</strong> (too soon for the target rate).</li>
+        <li>Otherwise: <strong>capture</strong> this unique rendered frame, record
+          <code>dtCaptureMs = nowMs - lastCaptureMs</code>, and advance <code>nextDueMs</code>:
+          <ul>
+            <li>If <code>nowMs - nextDueMs &lt; intervalMs</code>: <code>nextDueMs += intervalMs</code> (phase-locked so 10 FPS on a 60 Hz display captures cleanly ~1 in 6 frames without cumulative drift).</li>
+            <li>Otherwise (actual FPS fell below <code>targetFps</code> or rendering paused while idle):
+              <code>nextDueMs = nowMs + intervalMs</code> so capture immediately resumes on the first new
+              frame without bursting or duplicating.</li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+  </ol>
+
+  <h3>WebGPU &amp; WebGL swapchain capture safety</h3>
+  <ul>
+    <li><strong>Synchronous post-render blit into a ping-pong pool:</strong> Inside <code>engine.onEndFrameObservable</code> — right after Babylon submits the frame and <em>before</em> WebGPU presents/clears the swapchain or WebGL clears a <code>preserveDrawingBuffer: false</code> backbuffer — the capturer synchronously blits the rendering canvas into a 2D staging canvas (<code>drawImage(canvas, 0, 0, width, height)</code>), scaling to <code>maxEdge</code> if requested and rounding dimensions to even integers for H.264 encoder compatibility. In <em>Camera + Frames (ZIP)</em> mode a 2-canvas ping-pong staging pool ensures a synchronous blit never overwrites pixels still being read by an in-flight async <code>toBlob()</code> call.</li>
+    <li><strong>Bounded memory:</strong> Compressed image chunks (WebP/JPEG/PNG) and encoded video chunks are tracked live against a configurable cap (default 256 MiB); reaching the cap stops capture cleanly and preserves every frame already captured.</li>
+  </ul>
+
+  <h2>5. Export Formats (Zero New Dependencies)</h2>
+
+  <h3>Frame Archive (<code>.zip</code>)</h3>
+  <p>
+    <code>src/record/zip.ts</code> builds a standard PKZIP archive directly in memory using IEEE 802.3 CRC-32
+    and method 0 (<code>STORE</code>). Because WebP, JPEG, and PNG frames are already compressed, storing them
+    without re-deflating avoids wasted CPU while keeping full compatibility with macOS Finder,
+    <code>unzip</code>, and Python <code>zipfile</code>. Each archive contains:
+  </p>
+  <ul>
+    <li><code>frames/frame-000001.&lt;webp|jpg|png&gt;</code> — zero-padded sequential captured frames (never duplicated).</li>
+    <li><code>manifest.json</code> — capture configuration, dimensions, format, and per-frame timing/pose/telemetry records (<code>frameIndex</code>, <code>renderFrame</code>, <code>perfMs</code>, <code>elapsedMs</code>, <code>dtRenderMs</code>, <code>dtCaptureMs</code>, <code>file</code>, <code>bytes</code>, <code>camera</code>, <code>view</code>, <code>telemetry</code>).</li>
+    <li><code>camera-track.json</code> — the complete v1 camera track for re-import and reproduction.</li>
+  </ul>
+
+  <h3>Video Export (<code>.mp4</code> + <code>MediaRecorder</code> fallback)</h3>
+  <ul>
+    <li><strong>Primary path (WebCodecs + pure-TS ISO BMFF muxer):</strong> When <code>VideoEncoder</code> supports H.264 (<code>avc1.640028</code> / <code>avc1.4d0028</code> / <code>avc1.42001f</code>, supported on macOS Chrome/Edge and modern Safari), each captured frame is wrapped in a <code>VideoFrame</code> with its exact <code>elapsedMs</code> timestamp, encoded, and immediately <code>close()</code>d. <code>src/record/mp4Muxer.ts</code> writes a fast-start <code>ftyp</code> + <code>moov</code> + <code>mdat</code> MP4 with exact variable-frame-duration <code>stts</code> entries matching real inter-frame intervals (<code>dtCaptureMs</code>), ensuring playback timing matches the recording without synthesizing duplicate frames.</li>
+    <li><strong>Fallback path (<code>MediaRecorder</code>):</strong> When WebCodecs H.264 is unavailable, a dedicated 2D stream canvas uses <code>captureStream(0)</code> and calls <code>track.requestFrame()</code> strictly on newly captured frames, preferring <code>video/mp4</code> then <code>video/webm;codecs=vp9</code> / <code>video/webm</code>. The Export section displays which encoder path is active.</li>
+  </ul>
+
+  <h2>6. Agent Bridge Hooks</h2>
+  <p>
+    To let automated debugging scripts reproduce visual bugs from a saved track,
+    <a href="https://github.com/foss-earth/app/blob/main/src/agent/host.ts"><code>app/src/agent/host.ts</code></a>,
+    <a href="https://github.com/foss-earth/app/blob/main/src/agent/protocol.ts"><code>app/src/agent/protocol.ts</code></a>,
+    and <a href="https://github.com/foss-earth/app/blob/main/vite/agentBridge.ts"><code>app/vite/agentBridge.ts</code></a>
+    expose five recorder RPC methods backed by an optional <code>recorder</code> port on <code>ExposedAgentApp</code>:
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Method</th>
+          <th>Action?</th>
+          <th>Behavior</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>record-status</code></td>
+          <td>Read-only</td>
+          <td>Returns recorder/playback state, loaded track summary, current playback time/index, and frame counts.</td>
+        </tr>
+        <tr>
+          <td><code>record-load</code></td>
+          <td>Action</td>
+          <td>Validates and loads a camera track object or JSON/NDJSON string (optionally applying sky time / settings). The Vite dev bridge raises its POST body limit from 64 KB to <code>AGENT_MAX_FRAME_BYTES</code> (4 MiB) for this route so multi-minute tracks upload cleanly.</td>
+        </tr>
+        <tr>
+          <td><code>record-play</code></td>
+          <td>Action</td>
+          <td>Starts or resumes playback (supports <code>mode: "realtime" | "fixed-dt"</code>, <code>speed</code>, <code>loop</code>, <code>fixedDtMs</code>, <code>waitForTiles</code>, <code>restoreSkyTime</code>, <code>applySettingsSnapshot</code>, <code>captureDuringPlayback</code>, <code>startTimeMs</code>).</td>
+        </tr>
+        <tr>
+          <td><code>record-step</code></td>
+          <td>Action</td>
+          <td>Jumps to a specific <code>sampleIndex</code> or <code>timeMs</code> (or steps by <code>delta</code>) and requests a render, returning the applied pose.</td>
+        </tr>
+        <tr>
+          <td><code>record-stop</code></td>
+          <td>Action</td>
+          <td>Stops active recording or playback and restores any temporary playback settings/sky time.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>7. Implementation Invariants &amp; Subtle Pitfalls Solved</h2>
+  <ul>
+    <li><strong>Snapshot <code>encodedFrames</code> in <code>finish()</code> before <code>dispose()</code>:</strong> <code>controller.ts</code> calls <code>activeSession.dispose()</code> inside a <code>finally</code> block immediately after <code>await activeSession.finish()</code>. Because <code>dispose()</code> clears internal arrays (<code>encodedFrames.length = 0</code>), <code>finish()</code> must return a shallow copy (<code>frames: [...encodedFrames]</code>) or retained ZIP artifacts would be wiped on stop. Covered by a regression test in <code>capture.test.ts</code>.</li>
+    <li><strong>Final-frame VFR duration in <code>mp4Muxer.ts</code>:</strong> When a sample omits an explicit <code>durationUs</code>, <code>computeSampleDurationsTicks()</code> uses <code>fallbackFrameDurationMs</code> (<code>1000 / targetFps</code>) for the final frame rather than copying the previous frame's duration — preventing a long idle pause right before the last rendered frame from freeze-stretching the end of the exported video.</li>
+    <li><strong>WebCodecs <code>decoderConfig.description</code> buffer handling:</strong> <code>AllowSharedBufferSource</code> can arrive as either an <code>ArrayBuffer</code> or an <code>ArrayBufferView</code> (e.g. <code>Uint8Array</code> with non-zero <code>byteOffset</code>); <code>capture.ts</code> normalizes both forms via <code>ArrayBuffer.isView()</code> before passing the <code>avcC</code> bytes to <code>muxH264ToMp4Blob()</code>.</li>
+    <li><strong>Dynamic HUD chip DOM lifecycle:</strong> Shared <code>toolbar.css</code> defines <code>.hud-chip { display: inline-flex; }</code>, which overrides the browser default <code>[hidden]</code> before lazy <code>record.css</code> loads. Rather than keeping a permanently mounted hidden button in the HUD bar, <code>createGlobeApp.ts</code> inserts <code>#recordHudChip</code> into <code>hudBar.element</code> only when <code>status.visible === true</code> (opt-in enabled and actively recording/playing) and removes it on stop — guaranteeing zero startup DOM or CSS impact.</li>
+    <li><strong>WebGPU swapchain timing:</strong> Subscribing to <code>runtime.engine.onEndFrameObservable</code> (with <code>onAfterRenderObservable</code> fallback only if absent) guarantees the synchronous 2D blit captures the live rendered frame before presentation clears the backbuffer.</li>
+  </ul>
+
+  <h2>8. Verification &amp; Shipped Status</h2>
+  <ul>
+    <li><strong>Unit tests (Vitest):</strong> 29 unit tests across 7 new test files under <code>app/src/record/*.test.ts</code> (<code>track</code>, <code>pacer</code>, <code>zip</code>, <code>mp4Muxer</code>, <code>capture</code>, <code>controller</code>, <code>panel</code>) plus recorder RPC dispatch coverage in <code>app/src/dev/agentBridgeHost.test.ts</code>.</li>
+    <li><strong>Static &amp; bundle checks:</strong> <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npx tsc --noEmit -p tsconfig.app.json</code>, <code>npm test</code>, and <code>npm run build</code> (including <code>check-startup-chunks.mjs</code> confirming <code>camera-recorder</code> stays out of startup chunks at ~17.3 kB gzip).</li>
+    <li><strong>Live headless Chrome verification:</strong> Verified WebCodecs H.264 (<code>avc1.640028</code>) capability detection, tab-only default HUD behavior + opt-in HUD chip lifecycle, strict no-duplicate decimation at 10 FPS (12 unique captured frames from 56 rendered frames), valid PKZIP and fast-start ISO BMFF MP4 output, and live agent bridge RPCs (<code>record-status</code>, <code>record-load</code>, <code>record-step</code>, <code>record-stop</code>) with zero page or console errors.</li>
+  </ul>
+</body>
+</html>
