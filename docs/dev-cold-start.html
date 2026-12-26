@@ -112,7 +112,7 @@
     </li>
   </ul>
 
-  <h3>2. Live dev startup status and deferred module boot (<code>@g-ai/3d-ui</code>)</h3>
+  <h3>2. Live dev startup status and deferred module boot (<code>@g-ai/tabs-ui</code>)</h3>
   <ul>
     <li>
       <strong>Cause of "frozen" boot screen and permanent download failure:</strong>
@@ -123,18 +123,18 @@
     </li>
     <li>
       <strong>Invariant:</strong> In dev mode only (0 bytes added to production builds),
-      <a href="https://github.com/g-ai/3d-ui/blob/main/vite/index.mjs"><code>bootTerminal()</code></a> exposes
+      <a href="https://github.com/g-ai/tabs-ui/blob/main/vite/index.mjs"><code>bootTerminal()</code></a> exposes
       <code>/__foss-earth/dev-status</code> (JSON) and <code>/__foss-earth/dev-status/stream</code> (SSE), logs
       <code>[optimizer] dependencies ready (N pre-bundled in X.X s)</code> on completion, defers external app module scripts
       while Vite is scanning or pre-bundling, and inlines
-      <a href="https://github.com/g-ai/3d-ui/blob/main/src/browser/bootDevStatus.ts"><code>bootDevStatus.ts</code></a> to render
+      <a href="https://github.com/g-ai/tabs-ui/blob/main/src/browser/bootDevStatus.ts"><code>bootDevStatus.ts</code></a> to render
       live reasons, elapsed time, and an animated progress bar. Once Vite reports <code>ready</code>, deferred entry scripts
       launch cleanly on the same navigation. Transient mid-load <code>504</code>/restart errors wait and auto-reload within a
       bounded retry budget, while real HTTP/compile errors surface the actual status and Vite server error.
     </li>
   </ul>
 
-  <h3>3. Instant HTML TTFB and non-blocking dev provenance (<code>@foss-earth/about/vite</code> &amp; <code>@g-ai/3d-ui/vite</code>)</h3>
+  <h3>3. Instant HTML TTFB and non-blocking dev provenance (<code>@foss-earth/about/vite</code> &amp; <code>@g-ai/tabs-ui/vite</code>)</h3>
   <ul>
     <li>
       <strong>Cause of 2–3 second blank white screen:</strong>

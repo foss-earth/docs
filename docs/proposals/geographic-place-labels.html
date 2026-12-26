@@ -463,14 +463,14 @@
             <strong>Session <code>cursor:a22b01ea-0152-42b8-9b82-238f65cd8cd0</code> ("Runway Data Debug", <code>cursor-acp</code>)</strong> <span class="badge b-blue">Observed Source Fact</span>
             <ul>
               <li>Built and published the static runway catalogue in <code>foss-earth/gazetteer</code> (<code>main</code> @ <code>2e362a8</code>) and <code>foss-earth/gazetteer-data</code> (<code>main</code> @ <code>2d4dd8a</code>), live at <a href="https://foss-earth.github.io/gazetteer-data/v1/manifest.json" target="_blank" rel="noopener"><code>https://foss-earth.github.io/gazetteer-data/v1/</code></a> (14,579 airports, 46 adaptive Mercator tiles, 494,351 B uncompressed <code>airports.idx</code>).</li>
-              <li>Wired <code>0SFS/fly/src/flight/location/lookup/searchAirports.ts</code> (lines 30–149) to query the static catalogue first, <strong>but</strong> lines 125–141 still retain a live fallback to <code>FreeAirportDB</code> for missing elevations, and <code>foss-earth/engine/src/location/provider/searchAirports.ts</code> (lines 102–120) on <code>migrate-g-ai-3d-ui</code> still calls Overpass and FreeAirportDB directly.</li>
-              <li>Committed the target proposal (<code>docs/proposals/geographic-place-labels.md</code>) on <code>docs</code> <strong><code>main</code></strong> (<code>e96d8a7</code>), while the checked-out working trees of both <code>docs</code> (<code>321a6ca</code>) and <code>engine</code> (<code>b2a32d1</code>) are on branch <strong><code>migrate-g-ai-3d-ui</code></strong> (diverged from <code>main</code> @ <code>0beef37</code>).</li>
+              <li>Wired <code>0SFS/fly/src/flight/location/lookup/searchAirports.ts</code> (lines 30–149) to query the static catalogue first, <strong>but</strong> lines 125–141 still retain a live fallback to <code>FreeAirportDB</code> for missing elevations, and <code>foss-earth/engine/src/location/provider/searchAirports.ts</code> (lines 102–120) on <code>migrate-g-ai-tabs-ui</code> still calls Overpass and FreeAirportDB directly.</li>
+              <li>Committed the target proposal (<code>docs/proposals/geographic-place-labels.md</code>) on <code>docs</code> <strong><code>main</code></strong> (<code>e96d8a7</code>), while the checked-out working trees of both <code>docs</code> (<code>321a6ca</code>) and <code>engine</code> (<code>b2a32d1</code>) are on branch <strong><code>migrate-g-ai-tabs-ui</code></strong> (diverged from <code>main</code> @ <code>0beef37</code>).</li>
             </ul>
           </li>
           <li>
             <strong>Session <code>cursor:c4cdb167-401e-44e8-944f-1ab139328c03</code> ("OpenFreeMap Vector Layers")</strong> <span class="badge b-blue">Observed Source Fact</span>
             <ul>
-              <li>Implemented an early OpenFreeMap vector overlay on <code>engine</code> <code>migrate-g-ai-3d-ui</code> (<code>b2a32d1</code>) in <code>engine/src/vector/*</code> and <code>engine/src/babylon/vector/vectorOverlay.ts</code> plus <code>docs/docs/proposals/openfreemap-vector-layers.md</code>.</li>
+              <li>Implemented an early OpenFreeMap vector overlay on <code>engine</code> <code>migrate-g-ai-tabs-ui</code> (<code>b2a32d1</code>) in <code>engine/src/vector/*</code> and <code>engine/src/babylon/vector/vectorOverlay.ts</code> plus <code>docs/docs/proposals/openfreemap-vector-layers.md</code>.</li>
               <li>Draws roads, buildings, POIs, and place labels, <strong>but</strong> exhibits severe performance and correctness traps: 29 ms main-thread MVT decode per tile, 4 MiB whole-canvas texture upload per layout, hard 64-label cap, no horizon/globe culling, rendering-group 3 depth-clear collision with <code>deviceLocationMarker.ts</code>, ignored partial viewports/UI occlusion, missing <code>boundary</code> layer for country/state/county borders, and per-POI Babylon meshes.</li>
             </ul>
           </li>
@@ -988,7 +988,7 @@
           </div>
           <div class="trap-item">
             <strong class="trap-title">12. Gazetteer Pack vs. Proposal Discrepancies &amp; Remaining Live API Calls</strong>
-            <code>gazetteer/src/pack.ts:8-9, 58-59, 82</code> measures <strong>uncompressed</strong> <code>bytes.length</code> (8–128 KiB), contradicting proposal &sect;4.7's "16–64 KiB compressed" claim. <code>manifest.json</code> omits source URLs, dates, licenses, hashes, and the tile-existence list. <code>engine/src/location/provider/searchAirports.ts:102-120</code> still calls Overpass and FreeAirportDB on <code>migrate-g-ai-3d-ui</code>.
+            <code>gazetteer/src/pack.ts:8-9, 58-59, 82</code> measures <strong>uncompressed</strong> <code>bytes.length</code> (8–128 KiB), contradicting proposal &sect;4.7's "16–64 KiB compressed" claim. <code>manifest.json</code> omits source URLs, dates, licenses, hashes, and the tile-existence list. <code>engine/src/location/provider/searchAirports.ts:102-120</code> still calls Overpass and FreeAirportDB on <code>migrate-g-ai-tabs-ui</code>.
           </div>
         </div>
 
