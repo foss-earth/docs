@@ -24,8 +24,8 @@ cd ~/gh/foss-earth/foss-earth.github.io && npm run deploy
 
 The deploy first records the commit of each checkout the app is built from in
 `app/deployed-from.json`, and commits and pushes it in `app` when one moved, so
-new code in a library is a new version of the app (About's record; see
-[CONTRIBUTING](https://github.com/foss-earth/.github/blob/main/CONTRIBUTING.md#versions)).
+new code in a library is a new version of the app (About's record over
+[g-AI-org/versioning](https://github.com/g-AI-org/versioning)).
 It stops if `app`'s branch lacks commits its remote has. Then it compares
 that record with the one in the published app page (About's `rebuildReason`).
 When the page was built from this `app` commit and the checkouts its
