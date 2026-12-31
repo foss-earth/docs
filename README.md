@@ -83,6 +83,7 @@ Design records. A page stays here until a Current guide describes the behavior. 
 - [Camera recording, playback, and frame/video capture](docs/proposals/camera-recording-capture.html): lazy `host:record` tab (`src/record/`) for recording ECEF + geodetic camera tracks with sky/exposure telemetry, real-time and fixed-dt deterministic playback, strict no-duplicate demand-driven frame capture via `onEndFrameObservable`, zero-dependency ZIP frame archive and VFR MP4/MediaRecorder video export, and agent bridge hooks
 - [Street View orbs](docs/proposals/street-view-orbs.html): public Street View panoramas as direction-aware orbs when close and dots when farther, from Map Tiles metadata and zoom-0 images, only while Google 3D Tiles is the map on screen
 - [Satellites](docs/proposals/satellites.html): a Satellites tab on the globe and in 0SFS. FOSS Earth owns the catalog, SGP4, and Earth-fixed positions on the sky's sidereal time. 0SFS satellite mods supply meshes. The existing space plugin and body mods stay on the session clock.
+- [GMOC — Global Meridional Overturning Circulation](docs/proposals/gmoc.html): multi-depth 3D ocean circulation and mesoscale eddy visualization (`@foss-earth/gmoc`) with static HTTP Range-streamed `.gmocpack` v1 archives, fixed-memory GPU tile atlases + 2 KB page tables, WebGPU/WebGL2/WebGL1 3D ECEF ribbons, and a lazy `GMOC` tab in `foss-earth/app`.
 
 Archive:
 

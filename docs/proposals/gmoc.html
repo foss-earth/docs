@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GMOC — Global Meridional Overturning Circulation — FOSS Earth</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #182026;
+      --muted: #5c6b7a;
+      --border: #d8e1e8;
+      --surface: #f5f8fa;
+      --accent: #0b66c3;
+      --callout-bg: #eef6ff;
+      --callout-border: #0b66c3;
+      --code-bg: #eef1f4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --border: #30363d;
+        --surface: #161b22;
+        --accent: #58a6ff;
+        --callout-bg: #13233a;
+        --callout-border: #58a6ff;
+        --code-bg: #21262d;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      max-width: 56rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1, h2, h3 { line-height: 1.25; margin-top: 2rem; }
+    h1 { margin-top: 0; font-size: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+    h2 { font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--code-bg);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+    }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 1.5rem; }
+    .callout {
+      background: var(--callout-bg);
+      border-left: 4px solid var(--callout-border);
+      padding: 0.9rem 1.1rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+    }
+    .callout strong { display: block; margin-bottom: 0.25rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; }
+    th { background: var(--surface); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GMOC — Global Meridional Overturning Circulation</h1>
+    <p class="meta">Design Record &amp; Implementation Status · 31 December 2026 · Owner: <a href="https://github.com/foss-earth/GMOC"><code>foss-earth/GMOC</code></a> (<code>@foss-earth/gmoc</code>); lazy <code>GMOC</code> tab in <a href="https://github.com/foss-earth/app"><code>foss-earth/app</code></a></p>
+  </header>
+
+  <div class="callout">
+    <strong>Architectural Summary</strong>
+    <code>@foss-earth/gmoc</code> visualizes 3D multi-depth Global Meridional Overturning Circulation (GMOC / AMOC) and mesoscale ocean currents (NASA ECCO2 / ECCO V4r4, modeled after NASA SVS <em>Perpetual Ocean 2</em>) using static HTTP Range-streamed <code>.gmocpack</code> v1 archives, fixed-memory GPU tile atlases with 2 KB page tables, and single-draw-call 3D ECEF ribbons across WebGPU, WebGL2, and WebGL1—with <strong>0 KB startup cost</strong> while disabled.
+  </div>
+
+  <h2>1. Ownership &amp; Module Boundaries</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Owner</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Pure format, quantization, presets &amp; settings</td>
+          <td><a href="https://github.com/foss-earth/GMOC/blob/main/src/index.ts"><code>GMOC/src/index.ts</code></a>, <a href="https://github.com/foss-earth/GMOC/blob/main/src/settings.ts"><code>GMOC/src/settings.ts</code></a></td>
+          <td>Manifest v1 validator, Morton Z-order keys, signed-sqrt velocity quantization, <code>.gmocpack</code> binary reader &amp; Range coalescer, <code>gmoc.*</code> parameter descriptors (0 DOM/Babylon/Node).</td>
+        </tr>
+        <tr>
+          <td>JIT frustum streamer &amp; worker decoder</td>
+          <td><a href="https://github.com/foss-earth/GMOC/tree/main/src/stream"><code>GMOC/src/stream/</code></a></td>
+          <td>WGS84 horizon + frustum quadtree planner, fast-turn hold-back, LRU tile atlas allocator, 2 KB indirection page table, and off-main-thread <code>DecompressionStream("deflate-raw")</code> + Paeth worker.</td>
+        </tr>
+        <tr>
+          <td>Multi-backend 3D ECEF renderer</td>
+          <td><a href="https://github.com/foss-earth/GMOC/tree/main/src/render"><code>GMOC/src/render/</code></a></td>
+          <td>WebGPU compute + storage buffer ribbons, WebGL2 feedback-loop-safe 1-row RTT ribbons, WebGL1 CPU fallback, and optional sea-surface scalar tint overlay using specific <code>@babylonjs/core/...</code> submodules only.</td>
+        </tr>
+        <tr>
+          <td><code>GMOC</code> tab UI &amp; curated presets</td>
+          <td><a href="https://github.com/foss-earth/GMOC/tree/main/src/panel"><code>GMOC/src/panel/</code></a></td>
+          <td>Compact paragraph-grid controls built on shared <code>@g-ai/tabs-ui</code> segmented tracks &amp; switches, 6 ocean camera presets, collapsible telemetry &amp; NASA attribution footer.</td>
+        </tr>
+        <tr>
+          <td>Offline dataset pipelines</td>
+          <td><a href="https://github.com/foss-earth/GMOC/tree/main/pipeline"><code>GMOC/pipeline/</code></a></td>
+          <td><code>generate_fixture_pack.mjs</code> (deterministic analytical gyres + AMOC overturning) and <code>build_ecco_gmoc.py</code> (NASA ECCO2 Cube92 0.25° &amp; ECCO V4r4 0.5°).</td>
+        </tr>
+        <tr>
+          <td>Lazy host integration &amp; provenance</td>
+          <td><a href="https://github.com/foss-earth/app/tree/main/src/gmoc"><code>app/src/gmoc/</code></a>, <a href="https://github.com/foss-earth/app/blob/main/vite/gmocData.ts"><code>app/vite/gmocData.ts</code></a></td>
+          <td>Eager <code>host:gmoc</code> tab shell, <code>defineLazyFeature({ id: "gmoc" })</code> dynamic chunk, <code>render-on-demand</code> continuous scheduling, frame profiler sections, Range-enabled fixture middleware, and <code>@foss-earth/about</code> provenance.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>2. Key Invariants &amp; Efficiency Budgets</h2>
+  <ul>
+    <li><strong>Zero startup regression:</strong> 0 GMOC JS chunks and 0 <code>.gmocpack</code> fetches while <code>gmoc.enabled</code> is off; verified by <code>app/scripts/check-startup-chunks.mjs</code> and <code>npm run check:cold-start</code>.</li>
+    <li><strong>Seamless aproned tiles:</strong> <code>64 × 64</code> tiles (<code>62 × 62</code> interior + 1-texel apron) eliminate tile-border discontinuities in a single hardware bilinear tap across tile borders and the <code>±180°</code> antimeridian.</li>
+    <li><strong>Deep AMOC precision:</strong> Signed-square-root velocity quantization preserves <code>&lt; 0.002 m/s</code> round-trip error across deep overturning flows (<code>0.02–0.15 m/s</code>) while encoding <code>0.0</code> exactly to <code>128</code> and reserving <code>alpha === 0</code> strictly as the land/seafloor mask.</li>
+    <li><strong>Strict frustum JIT streaming:</strong> Only visible wet tiles are fetched via coalesced HTTP <code>206 Partial Content</code> Range requests (measured ~55 KB incremental payload zooming into the Gulf Stream, 0 Pacific LOD 2–3 tiles).</li>
+    <li><strong>Render-on-demand idle:</strong> Pausing GMOC playback immediately releases the scheduler's continuous hold and returns the globe to 0 draws/sec.</li>
+    <li><strong>Procedural ocean &amp; photometric exposure compatibility:</strong> Ribbons render on WGS84 ellipsoid coordinates with altitude-scaled clearance above <code>map.ocean</code>, camera-relative (RTE) precision, and clean alpha blending under <code>ExposureToneMap</code>.</li>
+  </ul>
+
+  <h2>3. Detailed Guides</h2>
+  <ul>
+    <li><a href="https://github.com/foss-earth/GMOC/blob/main/docs/architecture.html"><code>GMOC/docs/architecture.html</code></a> — Full <code>.gmocpack</code> v1 binary schema, page table lookup, and backend shader architecture.</li>
+    <li><a href="https://github.com/foss-earth/GMOC/blob/main/docs/data-pipeline.html"><code>GMOC/docs/data-pipeline.html</code></a> — Offline synthetic fixture generation and NASA ECCO2 / ECCO V4r4 ingestion guide.</li>
+  </ul>
+</body>
+</html>
